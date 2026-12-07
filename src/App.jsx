@@ -13,7 +13,7 @@ const storage = {
 
 
 // ============================================================
-//  COACH — bodyweight + cardio training partner
+//  COACH, bodyweight + cardio training partner
 //  • Time-aware: pick your window, session is built to fit
 //  • Coaching layer: per-session focus + per-exercise cue
 //  • Fatigue management: deloads after "brutal" / niggle, ramps after good runs
@@ -26,13 +26,44 @@ const fmtTime = (s) => {
   return m > 0 ? `${m}:${r.toString().padStart(2, "0")}` : `${r}s`;
 };
 
+// local YYYY-MM-DD (uses the phone's CURRENT timezone, not UTC), so day/week
+// boundaries follow local midnight and stay correct after a timezone switch.
+const localDate = (d = new Date()) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
 // ---------- Per-exercise coaching cue + demo search ----------
 const CUE = {
+  // ---- plyometrics ----
+  "Pogo hops": "Small, fast bounces off the balls of the feet, knees almost straight, stiff ankles. Off the floor like it's hot.",
+  "Snap-downs": "Rise onto your toes with arms up, then snap down into a quick athletic squat and freeze. This teaches you to land.",
+  "Squat jump": "Quarter squat, jump tall, land soft and quiet back into the squat and hold for 2 seconds.",
+  "Lateral line hops": "Two-footed hops side to side over a line. Quick and light, eyes forward.",
+  "Box jump": "Swing the arms, jump onto the box, land soft in a quarter squat. Always step down, never jump down.",
+  "Broad jump": "Load the hips, swing the arms, jump forward as far as you can and stick the landing. Reset each rep.",
+  "Skater bounds": "Leap sideways off one leg, land on the other and hold for 1 second. Push the ground away to the side.",
+  "Hurdle hops": "Two-footed hops over low hurdles or cones. Spend as little time on the ground as possible.",
+  "Repeated broad jumps": "Three broad jumps back to back with no pause. Land, rebound, go.",
+  "Single-leg hops": "Hop forward on one leg and land soft on the same leg. Knee tracks over the toes.",
+  "Tuck jumps": "Jump straight up and pull the knees to the chest. Land quiet and go again.",
+  "Explosive press-ups": "Lower under control, then push so hard your hands leave the floor. Land soft and reset.",
+  // ---- running ----
+  "A-skips": "Skip with a high knee drive and a fast foot strike under the hip. Tall posture, punchy arms.",
+  "High knees": "Fast, high knees over 20m. Stay on the balls of the feet, arms driving.",
+  "Easy run": "Chatty pace: you could talk in full sentences. This builds the engine, so resist going faster.",
+  "Strides": "20 seconds building smoothly to about 85%, then walk back. Fast but relaxed, not a sprint.",
+  // ---- core (new) ----
+  "Suitcase carry": "Heavy weight in one hand, walk tall without leaning. Your core stops you tipping over.",
+  "Pallof press": "Band or cable at chest height, stand side-on. Press straight out and hold 2 seconds without letting it twist you.",
+  "Med-ball rotational throw": "Side-on to a wall, turn from the hips and throw the ball hard into the wall. Catch and repeat.",
   "Front plank": "Straight line head-to-heel. Brace abs hard, don't sag hips. Plate or pack on the back to load it.",
   "Side plank": "Stack shoulders & hips, lift high, straight line. Hold a weight on the top hip; don't let the hip drop.",
   "Hollow hold": "Lower back pressed flat to the floor, arms & legs extended, ribs down. The shake is the work.",
   "Skip rope": "Light bounce on the balls of the feet, elbows in, turn the rope from the wrists. Relax and let it flow.",
-  "Dead bug": "On your back, lower opposite arm & leg slowly — keep the lower back glued to the floor. Anti-arch core.",
+  "Dead bug": "On your back, lower opposite arm & leg slowly, keep the lower back glued to the floor. Anti-arch core.",
   "Glute bridge": "Drive through the heels, squeeze the glutes hard at the top, ribs down. Single-leg to make it harder.",
   "Pike push-ups": "Hips high, head between hands, lower the crown toward the floor. Builds the handstand press.",
   "Pistol squat": "One leg out front, sit all the way down on the standing leg, drive up. Hold a rail/box to assist.",
@@ -40,7 +71,7 @@ const CUE = {
   "Nordic curl": "Anchor the ankles, body dead-straight from knees, lower as slow as you can, catch with your hands.",
   "Side plank w/ weight": "Stack shoulders & hips, lift high. Hold weight on top hip.",
   "Loaded hold": "Brace like you're about to be punched. Breathe shallow, stay rigid.",
-  "Medicine ball plank": "Ball adds wobble — fight to keep still. That's the work.",
+  "Medicine ball plank": "Ball adds wobble, fight to keep still. That's the work.",
   "Press-ups": "Elbows ~45°, body one line, full lockout at top.",
   "Pull-ups": "Overhand, just outside shoulders. Chin over bar, no swing. Easier: chin-ups.",
   "Dips": "Lean slightly forward, lower to ~90° elbow, press up. Shoulders down.",
@@ -48,48 +79,64 @@ const CUE = {
   "Reverse lunge": "Step back, back knee toward floor, push through front heel.",
   "Walking / reverse lunge": "Long step, control the descent, drive through the heel.",
   "Single-leg RDL": "Flat back, hinge at hip, reach free leg back. Feel the hamstring.",
-  "Hanging knee raise": "No swing — pull knees to chest with the abs, lower slow.",
+  "Hanging knee raise": "No swing, pull knees to chest with the abs, lower slow.",
   "Russian twist": "Lean back, feet up, rotate fully each side, touch near floor.",
-  "Easy jog": "Conversational pace — you should be able to talk.",
+  "Easy jog": "Conversational pace, you should be able to talk.",
   "Sprint @ 16 km/h": "Controlled fast. Land mid-foot, drive arms.",
   "Sprint @ 18 km/h": "Pick it up. Stay tall, quick turnover.",
   "Sprint @ 20 km/h": "Near-max. Full effort for the 15s.",
   "Recover": "Walk or slow jog. Get your breath back for the next one.",
-  "Steady jog": "Easy flush — keep it light, shake the legs out.",
+  "Steady jog": "Easy flush, keep it light, shake the legs out.",
   "5 km steady run": "Conversational pace start to finish. Negative-split if you feel good.",
   "Strides x6": "20s build to ~90% then walk back. Smooth, not strained.",
   "Play padel": "Move your feet, split-step, rotate through the hips on shots.",
-  "Side-to-side w/ 10kg": "Tall posture, sweep the weight side to side — hips stay square, the core does the turning.",
+  "Side-to-side w/ 10kg": "Tall posture, sweep the weight side to side, hips stay square, the core does the turning.",
   "Ab roller": "Hips tucked, roll out only as far as your back stays flat. Exhale on the way back.",
   "Goblet squat": "Bell tight to chest, elbows inside knees, sit deep, chest tall. Drive up through the heels.",
-  "Press-ups on Y bar": "Hands on the bar, body one line. Full range — fast up, controlled down.",
-  "Medicine ball crunches": "Ball at chest, curl up slow with the abs — no pulling on the neck.",
+  "Press-ups on Y bar": "Hands on the bar, body one line. Full range, fast up, controlled down.",
+  "Medicine ball crunches": "Ball at chest, curl up slow with the abs, no pulling on the neck.",
   "Med-ball punch-outs": "Punch straight out and snap back. Shoulders down, fast hands.",
   "Med-ball press punch": "Drive up explosively, lower on a slow 3-count. Power up, control down.",
   "Pull-ups (wide grip)": "Wide overhand grip, dead-hang start, chin over bar, zero swing.",
   "Bicep pull-ups": "Underhand, shoulder-width. Squeeze the biceps at the top, lower slow.",
   "Clean & press": "Bar close, hips snap it up, catch at the shoulders, press tall. Reset each rep.",
-  "Shoulder press (bar)": "Glutes and abs braced, press to full lockout — no leaning back.",
-  "Row 1600m": "Legs, then back, then arms. Pushed but steady — try to negative-split the second half.",
+  "Shoulder press (bar)": "Glutes and abs braced, press to full lockout, no leaning back.",
+  "Row 1600m": "Legs, then back, then arms. Pushed but steady, try to negative-split the second half.",
   "Row blowout": "Three minutes, honest from the first stroke. Hold your split.",
   "Lower back machine": "Smooth hinge, pause and squeeze at the top. No jerking.",
-  "Bicep curls & hammers": "Elbows pinned to your ribs — strict curls, then hammers.",
-  "Stride @ 16 km/h": "The opener — smooth and tall.",
+  "Bicep curls & hammers": "Elbows pinned to your ribs, strict curls, then hammers.",
+  "Stride @ 16 km/h": "The opener, smooth and tall.",
   "Stride @ 18 km/h": "Quick turnover, relaxed shoulders.",
   "Stride @ 20 km/h": "Fast. Drive the arms.",
-  "Stride @ 22 km/h": "Top gear — full focus for 15 seconds.",
-  "8-min bike": "Level 10-12 — a pace you could barely hold a sentence at.",
+  "Stride @ 22 km/h": "Top gear, full focus for 15 seconds.",
+  "8-min bike": "Level 10-12, a pace you could barely hold a sentence at.",
   "8-min row": "Long, powerful strokes. Pick a split and hold it.",
-  "8-min run @ 75%": "Strong but controlled — finish knowing you had a little more.",
+  "8-min run @ 75%": "Strong but controlled, finish knowing you had a little more.",
   "Jog": "Easy flush. Shake the legs out.",
-  "Stretch & core activation": "Hips, shoulders, then wake the core up — bird-dogs, dead bugs, easy holds.",
+  "Stretch & core activation": "Hips, shoulders, then wake the core up, bird-dogs, dead bugs, easy holds.",
 };
 // --- exercise images: public-domain photos from free-exercise-db (Unlicense) ---
-// https://github.com/yuhonas/free-exercise-db — each exercise has a start (0.jpg)
+// https://github.com/yuhonas/free-exercise-db, each exercise has a start (0.jpg)
 // and finish (1.jpg) frame; the app alternates them to show movement direction.
 // To self-host later: download the folders into /public/exercises/ and change EXDB to "/exercises/".
 const EXDB = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
 const IMG = {
+  "Squat jump": "Freehand_Jump_Squat",
+  "Lateral line hops": "Lateral_Cone_Hops",
+  "Box jump": "Front_Box_Jump",
+  "Broad jump": "Standing_Long_Jump",
+  "Repeated broad jumps": "Standing_Long_Jump",
+  "Skater bounds": "Lateral_Bound",
+  "Hurdle hops": "Hurdle_Hops",
+  "Single-leg hops": "Single-Leg_Hop_Progression",
+  "Tuck jumps": "Knee_Tuck_Jump",
+  "Explosive press-ups": "Plyo_Push-up",
+  "A-skips": "Fast_Skipping",
+  "Easy run": "Running_Treadmill",
+  "Strides": "Wind_Sprints",
+  "Suitcase carry": "Farmers_Walk",
+  "Pallof press": "Pallof_Press",
+  "Med-ball rotational throw": "Medicine_Ball_Scoop_Throw",
   "Front plank": "Plank",
   "Side plank": "Side_Bridge",
   "Side plank w/ weight": "Side_Bridge",
@@ -124,38 +171,43 @@ const IMG = {
 
 // ---------- Per-session focus line (coaching) ----------
 const FOCUS = {
-  "Strength A — Core Circuit": "Today: your strong-core engine — rigid bodyweight holds, single-leg strength, then a short rower finisher.",
-  "Strength B — Pull & Push": "Today: pulling and pressing strength, all bodyweight — pull-ups, dips, pike push-ups. Own every rep, never grind.",
-  "Strength C — Power & Med Ball": "Today: explosive hands and fast feet. Every rep with intent — this is what turns into padel winners.",
-  "Cardio — Sprint Ladder Run": "Today: top-end speed + fat burn. The sprints sharpen the footwork padel rewards.",
-  "Cardio — Padel": "Today: agility & play. This is conditioning that doesn't feel like training — enjoy it.",
-  "Cardio — Engine Triplet": "Today: bike, row, run — one engine, three machines. Strong honest pace, not a sprint.",
+  "Strength A: Core Circuit": "Today: a quick plyo primer to wake up the springs, then your strong-core engine and single-leg strength.",
+  "Strength B: Pull & Push": "Today: explosive press-ups while fresh, then pulling and pressing strength and an anti-rotation core block.",
+  "Strength C: Plyo & Power": "Today: the explosive day. Plyometrics first on fresh legs, strides to turn spring into speed, then power and core.",
+  "Cardio: Sprint Ladder Run": "Today: drills, then top-end speed. The sprints sharpen the footwork padel rewards.",
+  "Cardio: Padel": "Today: agility and play. Conditioning that doesn't feel like training, so enjoy it.",
+  "Cardio: Engine Triplet": "Today: bike, row, run. One engine, three machines. Strong honest pace, not a sprint.",
+  "Cardio: Easy Run + Strides": "Today: an easy, chatty-pace run to build your running engine, finished with a few fast, relaxed strides.",
 };
 
 // ---------- The north star: what this program is (and isn't) ----------
 const PRINCIPLES = [
-  "Bodyweight, core-first — a strong, strong core is the main goal, every session.",
-  "Functional & accessible, not skill-chasing — no pistols, levers or muscle-ups.",
-  "Stay nimble, sharp & strong for life — sustainable beats impressive.",
-  "Legs are secondary — present, but never ahead of the core work.",
-  "Skipping opens every session; rower / bike / sprints are conditioning only.",
-  "Log Active calories (not Total) from your Watch toward the weekly burn.",
+  "Core-first: a strong, strong core is the main goal, every session.",
+  "Explosive, built slowly: plyometrics move through 3 phases (land well, then jump, then react). Stop a set when height or form drops.",
+  "Run mostly easy, a little fast: easy runs build the engine, strides and sprints build speed.",
+  "Functional, not skill-chasing: no pistols, levers or muscle-ups. Sustainable beats impressive.",
+  "Legs train for power and running, not bulk: short single-leg sets, the jumps and runs do the rest.",
+  "Skipping opens every session. Log Active calories (not Total) toward the weekly burn.",
 ];
 
-// ---------- STRENGTH variants (rebuilt from the real training log) ----------
-// Progression ramps back toward the old log numbers (then past them):
-// weights/reps creep with the cycle counter, capped sensibly, backed off on deloads.
+// ---------- STRENGTH variants ----------
+// Built for: explosive power (plyometrics), running, and a strong core.
+// Everything ramps slowly with the cycle counter and backs off on a deload.
+// Plyometrics move through 3 phases: land well first, then jump, then react.
+const plyoPhaseOf = (cycle) => (cycle < 8 ? 1 : cycle < 16 ? 2 : 3);
+const PLYO_PHASE_NAME = { 1: "Land & spring", 2: "Jump & bound", 3: "React & repeat" };
+
 const strengthBlocks = (variantIdx, cycle, deload) => {
   const r3 = deload ? 2 : 3;
   const repBump = Math.floor(cycle / 3);
-  // ---- bodyweight strength progression (reps creep with the cycle) ----
+  // ---- bodyweight strength (reps creep with the cycle) ----
   const dipReps = Math.min(8 + repBump, 14);
   const pullReps = Math.min(4 + repBump, 8);
   const chinReps = Math.min(5 + repBump, 8);
   const pushReps = Math.min(10 + repBump * 2, 20);
   const pikeReps = Math.min(6 + repBump, 12);
   const absReps = Math.min(8 + repBump, 15);
-  // ---- strong-core hold progression (seconds) — the centerpiece ----
+  // ---- strong-core holds (seconds): the centerpiece ----
   const plankSec = deload ? 30 : Math.min(40 + Math.floor(cycle / 3) * 5, 60);
   const sidePlankSec = deload ? 20 : Math.min(25 + Math.floor(cycle / 3) * 5, 45);
   const hollowSec = deload ? 20 : Math.min(20 + Math.floor(cycle / 3) * 5, 45);
@@ -163,110 +215,180 @@ const strengthBlocks = (variantIdx, cycle, deload) => {
   // Already at the ceiling, so only a slow creep over many cycles; eases off on a deload.
   const frontPlankWt = deload ? 12 : Math.min(20 + Math.floor(cycle / 6) * 2, 26);
   const sidePlankWt = deload ? 6 : Math.min(10 + Math.floor(cycle / 6) * 2, 14);
-  // ---- legs: SECONDARY, accessible bodyweight only (no skill/feat moves) ----
+  const carryWt = deload ? 12 : Math.min(16 + Math.floor(cycle / 6) * 2, 24);
+  // ---- legs: power and running support, not bulk (short single-leg sets) ----
   const splitReps = Math.min(8 + Math.floor(cycle / 4), 12);
   const splitWt = deload ? 0 : Math.min(Math.floor(cycle / 4) * 5, 16);
   const lungeReps = Math.min(8 + repBump, 14);
   const bridgeReps = Math.min(10 + repBump, 20);
   const wt = (kg) => (kg > 0 ? `+${kg}kg vest/pack` : "bodyweight");
+  const sidePlankDetail = `${sidePlankWt ? `${sidePlankWt}kg · ` : ""}each side`;
+  const frontPlankDetail = frontPlankWt ? `${frontPlankWt}kg on back` : "bodyweight";
 
+  // ---- plyometrics: low contacts, full rest, quality over quantity ----
+  const phase = plyoPhaseOf(cycle);
+  const ps = deload ? 2 : 3; // plyo sets
+  const PR = "60-90s, till fresh";
+  const plyoFull = {
+    1: [
+      { label: "Pogo hops", detail: `${ps} x 15`, type: "sets", rest: PR },
+      { label: "Snap-downs", detail: `${ps} x 4 · freeze each landing`, type: "sets", rest: PR },
+      { label: "Squat jump", detail: `${ps} x 5 · stick each landing`, type: "sets", rest: PR },
+      { label: "Lateral line hops", detail: "2 x 8 each way", type: "sets", rest: PR },
+    ],
+    2: [
+      { label: "Pogo hops", detail: `${ps} x 20`, type: "sets", rest: PR },
+      { label: "Box jump", detail: `${ps} x 5 · step down`, type: "sets", rest: PR },
+      { label: "Broad jump", detail: `${ps} x 4 · stick it`, type: "sets", rest: PR },
+      { label: "Skater bounds", detail: `${ps} x 5 each side`, type: "sets", rest: PR },
+    ],
+    3: [
+      { label: "Hurdle hops", detail: `${ps} x 5`, type: "sets", rest: PR },
+      { label: "Repeated broad jumps", detail: `${ps} x 3 in a row`, type: "sets", rest: PR },
+      { label: "Single-leg hops", detail: `${ps} x 4 each leg`, type: "sets", rest: PR },
+      { label: "Tuck jumps", detail: `${ps} x 5`, type: "sets", rest: PR },
+    ],
+  }[phase];
+  const plyoPrimer = {
+    1: [
+      { label: "Pogo hops", detail: "2 x 15", type: "sets", rest: "60s" },
+      { label: "Snap-downs", detail: "2 x 4 · freeze each landing", type: "sets", rest: "60s" },
+    ],
+    2: [
+      { label: "Pogo hops", detail: "2 x 20", type: "sets", rest: "60s" },
+      { label: "Box jump", detail: "2 x 4 · step down", type: "sets", rest: "60s" },
+    ],
+    3: [
+      { label: "Hurdle hops", detail: "2 x 5", type: "sets", rest: "60s" },
+      { label: "Tuck jumps", detail: "2 x 4", type: "sets", rest: "60s" },
+    ],
+  }[phase];
+  const explosivePush = deload ? "2 x 5 · fast hands, hands stay down"
+    : phase === 1 ? "3 x 5 · hands just leave the floor"
+    : phase === 2 ? "3 x 5 · clap" : "4 x 5 · clap";
+
+  // Each variant lists its blocks in the order you do them. Priority decides what
+  // survives a short window: 1 = always, 2 = if it fits, 3 = only with time to spare.
   const variants = [
     {
-      title: "Strength A — Core Circuit",
-      core: { name: `Core Circuit — ${r3} rounds`,
-        note: "30s between moves · 1 min between rounds. Brace hard — this is the strong-core engine.",
-        est: 17, rounds: r3, priority: 1,
-        items: [
-          { label: "Front plank", detail: frontPlankWt ? `${frontPlankWt}kg on back` : "bodyweight", type: "time", seconds: plankSec, rest: "30s" },
-          { label: "Side plank", detail: `${sidePlankWt ? `${sidePlankWt}kg · ` : ""}each side`, type: "time", seconds: sidePlankSec, rest: "30s" },
-          { label: "Hollow hold", type: "time", seconds: hollowSec, rest: "30s" },
-          { label: "Dead bug", detail: `${absReps} each side`, type: "reps", rest: "30s" },
-          { label: "Ab roller", detail: `${absReps} reps`, type: "reps", rest: "30s" },
-          { label: "Hanging knee raise", detail: `${absReps} reps`, type: "reps", rest: "30s" },
-          { label: "Press-ups", detail: `${pushReps} reps`, type: "reps", rest: "30s" },
-        ] },
-      main: { name: "Engine Finisher", est: 8, priority: 3,
-        items: [
-          { label: "Row 1600m", detail: "pushed but steady", type: "manual" },
-        ] },
-      legs: { name: "Legs — accessible & secondary", note: "Two easy bodyweight sets for nimble, strong legs — never ahead of the core work.", est: 8, priority: 2,
-        items: [
-          { label: "Bulgarian split squat", detail: `${wt(splitWt)} · 2 x ${splitReps} each leg`, type: "sets", rest: "90s" },
-          { label: "Glute bridge", detail: `single-leg · 2 x ${bridgeReps} each`, type: "sets", rest: "60s" },
-        ] },
-      finisher: null,
+      title: "Strength A: Core Circuit",
+      blocks: [
+        { name: `Plyo primer · Phase ${phase}: ${PLYO_PHASE_NAME[phase]}`,
+          note: "Two quick sets to wake up the springs before the core work. Short and sharp, never tiring.",
+          est: 4, priority: 1, items: plyoPrimer },
+        { name: `Core Circuit · ${r3} rounds`,
+          note: "30s between moves, 1 min between rounds. Brace hard: this is the strong-core engine.",
+          est: 17, rounds: r3, priority: 1,
+          items: [
+            { label: "Front plank", detail: frontPlankDetail, type: "time", seconds: plankSec, rest: "30s" },
+            { label: "Side plank", detail: sidePlankDetail, type: "time", seconds: sidePlankSec, rest: "30s" },
+            { label: "Suitcase carry", detail: `${carryWt}kg · 20m each hand`, type: "manual", rest: "30s" },
+            { label: "Dead bug", detail: `${absReps} each side`, type: "reps", rest: "30s" },
+            { label: "Ab roller", detail: `${absReps} reps`, type: "reps", rest: "30s" },
+            { label: "Hanging knee raise", detail: `${absReps} reps`, type: "reps", rest: "30s" },
+            { label: "Press-ups", detail: `${pushReps} reps`, type: "reps", rest: "30s" },
+          ] },
+        { name: "Legs: strength for running",
+          note: "Short and controlled. Single-leg strength protects knees and hips for running and landing.",
+          est: 8, priority: 2,
+          items: [
+            { label: "Bulgarian split squat", detail: `${wt(splitWt)} · 2 x ${splitReps} each leg`, type: "sets", rest: "90s" },
+            { label: "Glute bridge", detail: `single-leg · 2 x ${bridgeReps} each`, type: "sets", rest: "60s" },
+          ] },
+        { name: "Engine finisher", est: 8, priority: 3,
+          items: [{ label: "Row 1600m", detail: "pushed but steady", type: "manual" }] },
+      ],
     },
     {
-      title: "Strength B — Pull & Push",
-      main: { name: "Pull / Push", note: "Full range, control the lowering. Band-assist or backpack-load as needed.", est: 16, priority: 1,
-        items: [
-          { label: "Pull-ups (wide grip)", detail: `4 x ${pullReps}`, type: "sets", rest: "2-3 min" },
-          { label: "Dips", detail: `4 x ${dipReps}`, type: "sets", rest: "2-3 min" },
-          { label: "Pike push-ups", detail: `3 x ${pikeReps} · shoulders`, type: "sets", rest: "2 min" },
-          { label: "Bicep pull-ups", detail: `3 x ${chinReps}`, type: "sets", rest: "2 min" },
-        ] },
-      legs: { name: "Legs — accessible & secondary", note: "Long-window bonus on this pull/push day — drop it when time's tight, the core stays.", est: 8, priority: 3,
-        items: [
-          { label: "Walking / reverse lunge", detail: `2 x ${lungeReps} each leg`, type: "sets", rest: "90s" },
-          { label: "Glute bridge", detail: `single-leg · 2 x ${bridgeReps} each`, type: "sets", rest: "60s" },
-        ] },
-      core: { name: "Core — 2 rounds", est: 10, rounds: 2, priority: 2,
-        items: [
-          { label: "Hollow hold", type: "time", seconds: hollowSec, rest: "45s" },
-          { label: "Hanging knee raise", detail: `${absReps} reps`, type: "reps", rest: "45s" },
-          { label: "Side plank", detail: `${sidePlankWt ? `${sidePlankWt}kg · ` : ""}each side`, type: "time", seconds: sidePlankSec, rest: "45s" },
-          { label: "Front plank", detail: frontPlankWt ? `${frontPlankWt}kg on back` : "bodyweight", type: "time", seconds: plankSec, rest: "45s" },
-        ] },
-      finisher: { name: "Engine Finisher", est: 6, priority: 3,
-        items: [
-          { label: "Row blowout", detail: "3 min flat out", type: "manual" },
-        ] },
+      title: "Strength B: Pull & Push",
+      blocks: [
+        { name: "Pull / Push", note: "Explosive first while fresh, then strength. Full range, control the lowering.",
+          est: 19, priority: 1,
+          items: [
+            { label: "Explosive press-ups", detail: explosivePush, type: "sets", rest: "90s" },
+            { label: "Pull-ups (wide grip)", detail: `4 x ${pullReps}`, type: "sets", rest: "2-3 min" },
+            { label: "Dips", detail: `4 x ${dipReps}`, type: "sets", rest: "2-3 min" },
+            { label: "Pike push-ups", detail: `3 x ${pikeReps} · shoulders`, type: "sets", rest: "2 min" },
+            { label: "Bicep pull-ups", detail: `3 x ${chinReps}`, type: "sets", rest: "2 min" },
+          ] },
+        { name: "Core · 2 rounds",
+          note: "Anti-rotation, hanging and loaded holds: the core that keeps you solid when you run and land.",
+          est: 10, rounds: 2, priority: 1,
+          items: [
+            { label: "Pallof press", detail: "8 each side · 2s hold", type: "reps", rest: "45s" },
+            { label: "Hanging knee raise", detail: `${absReps} reps`, type: "reps", rest: "45s" },
+            { label: "Side plank", detail: sidePlankDetail, type: "time", seconds: sidePlankSec, rest: "45s" },
+            { label: "Front plank", detail: frontPlankDetail, type: "time", seconds: plankSec, rest: "45s" },
+          ] },
+        { name: "Legs: strength for running", note: "Only when the window allows. Drop it when time's tight: the core stays.",
+          est: 8, priority: 3,
+          items: [
+            { label: "Walking / reverse lunge", detail: `2 x ${lungeReps} each leg`, type: "sets", rest: "90s" },
+            { label: "Glute bridge", detail: `single-leg · 2 x ${bridgeReps} each`, type: "sets", rest: "60s" },
+          ] },
+        { name: "Engine finisher", est: 6, priority: 3,
+          items: [{ label: "Row blowout", detail: "3 min flat out", type: "manual" }] },
+      ],
     },
     {
-      title: "Strength C — Power & Med Ball",
-      core: { name: `Power & Core — ${r3} rounds`, note: "Explosive intent on every rep — padel power + a bulletproof core.",
-        est: 14, rounds: r3, priority: 1,
-        items: [
-          { label: "Med-ball punch-outs", detail: "3kg · 8 each arm", type: "reps", rest: "till fresh" },
-          { label: "Med-ball press punch", detail: "6kg · 10-12 · fast up, slow down", type: "reps", rest: "till fresh" },
-          { label: "Medicine ball plank", detail: "reach fwd + both sides x 12", type: "reps", rest: "30s" },
-          { label: "Hollow hold", type: "time", seconds: hollowSec, rest: "30s" },
-          { label: "Side plank", detail: `${sidePlankWt ? `${sidePlankWt}kg · ` : ""}each side`, type: "time", seconds: sidePlankSec, rest: "30s" },
-        ] },
-      main: { name: "Speed — Strides · 15s on / 45s off", note: "Walk-back recovery between reps. Build through the ladder.",
-        est: 10, priority: 2,
-        items: [
-          { label: "Stride @ 16 km/h", detail: "x 2", type: "time", seconds: 15, rest: "45s" },
-          { label: "Stride @ 18 km/h", detail: "x 2", type: "time", seconds: 15, rest: "45s" },
-          { label: "Stride @ 20 km/h", detail: "x 2", type: "time", seconds: 15, rest: "45s" },
-          { label: "Stride @ 22 km/h", detail: "x 2", type: "time", seconds: 15, rest: "45s" },
-        ] },
-      legs: { name: "Legs — single-leg power", note: "After the strides — 2 quick single-leg sets, then flush. Secondary to the power & core work.", est: 8, priority: 2,
-        items: [
-          { label: "Reverse lunge", detail: `2 x ${lungeReps} each leg`, type: "sets", rest: "90s" },
-          { label: "Bulgarian split squat", detail: `${wt(splitWt)} · 2 x ${splitReps} each leg`, type: "sets", rest: "90s" },
-        ] },
-      finisher: { name: "Flush Jog", est: 7, priority: 3,
-        items: [
-          { label: "Jog", detail: "6-8 min @ 10 km/h", type: "manual" },
-        ] },
+      title: "Strength C: Plyo & Power",
+      blocks: [
+        { name: `Plyometrics · Phase ${phase}: ${PLYO_PHASE_NAME[phase]}`,
+          note: "Fresh legs, full rest, soft quiet landings. Stop the set the moment height or form drops: quality beats quantity.",
+          est: 12, priority: 1, items: plyoFull },
+        { name: "Speed: strides · 15s on / 45s off", note: "Walk-back recovery. Turn the plyo spring into running speed.",
+          est: 10, priority: 2,
+          items: [
+            { label: "Stride @ 16 km/h", detail: "x 2", type: "time", seconds: 15, rest: "45s" },
+            { label: "Stride @ 18 km/h", detail: "x 2", type: "time", seconds: 15, rest: "45s" },
+            { label: "Stride @ 20 km/h", detail: "x 2", type: "time", seconds: 15, rest: "45s" },
+            { label: "Stride @ 22 km/h", detail: "x 2", type: "time", seconds: 15, rest: "45s" },
+          ] },
+        { name: `Power & Core · ${r3} rounds`, note: "Explosive throws, then loaded holds. Every throw with full intent.",
+          est: 14, rounds: r3, priority: 1,
+          items: [
+            { label: "Med-ball rotational throw", detail: "4-6kg · 6 each side", type: "reps", rest: "till fresh" },
+            { label: "Med-ball press punch", detail: "6kg · 10-12 · fast up, slow down", type: "reps", rest: "till fresh" },
+            { label: "Med-ball punch-outs", detail: "3kg · 8 each arm", type: "reps", rest: "30s" },
+            { label: "Hollow hold", type: "time", seconds: hollowSec, rest: "30s" },
+            { label: "Side plank", detail: sidePlankDetail, type: "time", seconds: sidePlankSec, rest: "30s" },
+          ] },
+        { name: "Flush jog", est: 7, priority: 3,
+          items: [{ label: "Jog", detail: "6-8 min @ 10 km/h", type: "manual" }] },
+      ],
     },
   ];
   return variants[variantIdx % variants.length];
 };
+const STRENGTH_N = 3;
 
 // ---------- CARDIO variants ----------
 const cardioBlocks = (variantIdx, cycle, budget, deload) => {
-  const extra = Math.floor(cycle / 2);
-  let ladders = budget === 30 ? 3 + extra : budget === 90 ? 6 + extra : 4 + extra;
+  // build slowly: sprint volume creeps every 3 cardio cycles and is capped per window
+  const ladderBase = budget === 30 ? 3 : budget === 90 ? 6 : 4;
+  const ladderCap = budget === 30 ? 5 : budget === 90 ? 9 : 7;
+  let ladders = Math.min(ladderBase + Math.floor(cycle / 3), ladderCap);
   if (deload) ladders = Math.max(2, ladders - 2);
   const tri = (budget >= 60 && !deload) ? 2 : 1;
+  // easy aerobic base run: +2 min every 2 cardio cycles, capped by the window
+  const runBase = budget === 30 ? 15 : budget === 90 ? 35 : 25;
+  const runCap = budget === 30 ? 22 : budget === 90 ? 60 : 40;
+  const runMin = deload ? Math.max(runBase - 5, 10) : Math.min(runBase + Math.floor(cycle / 2) * 2, runCap);
+  const strideN = cycle >= 4 && !deload ? 6 : 4;
   const variants = [
     {
-      title: "Cardio — Sprint Ladder Run",
+      title: "Cardio: Sprint Ladder Run",
       blocks: [
-        { name: "Warm-up", est: 5, warmup: true, items: [{ label: "Easy jog", detail: "10 km/h", type: "time", seconds: 300 }] },
-        { name: `Intervals — 15s on / 45s off · ${ladders} ladders`,
+        { name: "Warm-up", est: budget === 30 ? 2 : 5, warmup: true,
+          items: [{ label: "Easy jog", detail: "10 km/h", type: "time", seconds: budget === 30 ? 120 : 300 }] },
+        { name: "Running drills", est: 4, warmup: true,
+          note: "Sharpen the running mechanics and wake up the springs before you go fast.",
+          items: [
+            { label: "A-skips", detail: "2 x 20m", type: "manual", rest: "walk back" },
+            { label: "High knees", detail: "2 x 20m", type: "manual", rest: "walk back" },
+            { label: "Pogo hops", detail: "2 x 15", type: "sets", rest: "30s" },
+          ] },
+        { name: `Intervals · 15s on / 45s off · ${ladders} ladders`,
           note: "Each ladder climbs 16 -> 18 -> 20 km/h.", est: 15, rounds: ladders, priority: 1,
           items: [
             { label: "Sprint @ 16 km/h", type: "time", seconds: 15 },
@@ -276,11 +398,12 @@ const cardioBlocks = (variantIdx, cycle, budget, deload) => {
             { label: "Sprint @ 20 km/h", type: "time", seconds: 15 },
             { label: "Recover", type: "time", seconds: 45 },
           ] },
-        { name: "Cool-down jog", est: 8, priority: 3, items: [{ label: "Steady jog", detail: "10 km/h", type: "time", seconds: budget === 30 ? 240 : 480 }] },
+        { name: "Cool-down jog", est: budget === 30 ? 4 : 8, priority: 3,
+          items: [{ label: "Steady jog", detail: "10 km/h", type: "time", seconds: budget === 30 ? 240 : 480 }] },
       ],
     },
     {
-      title: "Cardio — Padel",
+      title: "Cardio: Padel",
       blocks: [
         { name: "On-court session", est: budget === 30 ? 30 : 90, priority: 1,
           items: [
@@ -291,12 +414,12 @@ const cardioBlocks = (variantIdx, cycle, budget, deload) => {
       ],
     },
     {
-      title: "Cardio — Engine Triplet",
+      title: "Cardio: Engine Triplet",
       blocks: [
         { name: "Stretch & core activation", est: 5, warmup: true,
           items: [{ label: "Stretch & core activation", detail: "hips, shoulders, easy core", type: "manual" }] },
-        { name: `Triplet — ${tri} round${tri > 1 ? "s" : ""} · 1 min rest between machines${tri > 1 ? " · 3 min between rounds" : ""}`,
-          note: "8 minutes each at ~75% — strong but repeatable.", est: 28 * tri, rounds: tri, priority: 1,
+        { name: `Triplet · ${tri} round${tri > 1 ? "s" : ""} · 1 min rest between machines${tri > 1 ? " · 3 min between rounds" : ""}`,
+          note: "8 minutes each at ~75%: strong but repeatable.", est: 28 * tri, rounds: tri, priority: 1,
           items: [
             { label: "8-min bike", detail: "level 10-12", type: "time", seconds: 480 },
             { label: "8-min row", detail: "steady split", type: "time", seconds: 480 },
@@ -304,29 +427,42 @@ const cardioBlocks = (variantIdx, cycle, budget, deload) => {
           ] },
       ],
     },
+    {
+      title: "Cardio: Easy Run + Strides",
+      blocks: [
+        { name: `Easy run · ${runMin} min`,
+          note: "Chatty pace (zone 2). Most of your running should feel like this: it builds the engine without beating you up.",
+          est: runMin, priority: 1,
+          items: [{ label: "Easy run", detail: `${runMin} min · chatty pace`, type: "time", seconds: runMin * 60 }] },
+        { name: `Strides · ${strideN} x 20s`, note: "Straight after the run. Build smoothly to about 85%, walk back between each.",
+          est: 5, priority: 2,
+          items: [{ label: "Strides", detail: `${strideN} x 20s · walk back`, type: "manual" }] },
+      ],
+    },
   ];
   return variants[variantIdx % variants.length];
 };
+const CARDIO_N = 4;
 
 // ---------- Skipping: the opener for every session (scaled to the time budget) ----------
 const skipMins = (budget) => (budget === 30 ? 5 : budget === 90 ? 10 : 8);
 const skipWarmup = (budget) => {
   const mins = skipMins(budget);
   return { name: "Skip rope warm-up", warmup: true, est: mins,
-    note: "Your opener — light on the feet, relaxed wrists. Mix in footwork (alternating feet, high knees) to switch on.",
-    items: [{ label: "Skip rope", detail: `${mins} min · easy, find a rhythm`, type: "time", seconds: mins * 60, rest: "—" }] };
+    note: "Your opener, light on the feet, relaxed wrists. Mix in footwork (alternating feet, high knees) to switch on.",
+    items: [{ label: "Skip rope", detail: `${mins} min · easy, find a rhythm`, type: "time", seconds: mins * 60 }] };
 };
 
 // ---------- Mobility prep (after skipping) ----------
 const buildWarmup = (variantTitle, budget, recentHeavyCore) => {
-  const stretch = budget === 90 ? 600 : 300;
+  const stretch = budget === 90 ? 600 : budget === 30 ? 180 : 300; // short on Quick days
   if (recentHeavyCore) {
     return { name: "Mobilise & light core activation", warmup: true, est: Math.round(stretch / 60),
-      note: "Core was loaded last session — just ACTIVATE today, don't over-exert. Light bird-dogs, dead bugs, easy unweighted holds. No grinding.",
+      note: "Core was loaded last session, just ACTIVATE today, don't over-exert. Light bird-dogs, dead bugs, easy unweighted holds. No grinding.",
       items: [{ label: "Stretch & core activation", detail: `${stretch / 60} min · easy activation only`, type: "time", seconds: stretch }] };
   }
   return { name: "Mobilise & core prep", warmup: true, est: Math.round(stretch / 60),
-    note: "After the rope — loosen hips & shoulders, then wake the core up: bird-dogs, dead bugs, easy unweighted plank holds. No weight in the warm-up — save it for the core work.",
+    note: "After the rope, loosen hips & shoulders, then wake the core up: bird-dogs, dead bugs, easy unweighted plank holds. No weight in the warm-up, save it for the core work.",
     items: [{ label: "Stretch & core activation", detail: `${stretch / 60} min · bodyweight`, type: "time", seconds: stretch }] };
 };
 
@@ -334,26 +470,28 @@ const buildWarmup = (variantTitle, budget, recentHeavyCore) => {
 const buildSession = (state, budget) => {
   const deload = state.deloadNext;
   // auto-regulate the core activation: if the last session loaded the core (a strength day),
-  // keep today's activation light — just switch it on, don't over-exert.
+  // keep today's activation light, just switch it on, don't over-exert.
   const lastSession = (state.log || []).filter((l) => !l.seed).slice(-1)[0];
   const recentHeavyCore = !!lastSession && lastSession.type === "strength";
   if (state.dayType === "strength") {
     const v = strengthBlocks(state.strengthVariant, state.strengthCycle, deload);
     const warm = buildWarmup(v.title, budget, recentHeavyCore);
-    let pool = [v.main, v.legs, v.core, v.finisher].filter(Boolean);
-    const full = pool.length;
-    if (budget === 30) {
-      const p1 = pool.filter((b) => b.priority === 1);
-      const p2 = pool.filter((b) => b.priority === 2).slice(0, 1);
-      pool = [...p1, ...p2];
-    } else if (budget === 60) {
-      pool = pool.filter((b) => b.priority <= 2);
-    }
-    return { title: v.title, type: "strength", blocks: [skipWarmup(budget), warm, ...pool], dropped: full - pool.length, deload };
+    const skip = skipWarmup(budget);
+    // Fit to the window: priority 1 (plyo + core) always stays; then priority 2, then 3,
+    // are added in order only while the session still fits. Display order is kept.
+    const all = v.blocks.filter(Boolean);
+    const target = budget === 30 ? 32 : budget === 60 ? 60 : Infinity;
+    const keep = new Set(all.filter((b) => b.priority === 1));
+    let total = skip.est + warm.est + [...keep].reduce((a, b) => a + (b.est || 0), 0);
+    [2, 3].forEach((p) => all.filter((b) => b.priority === p).forEach((b) => {
+      if (total + (b.est || 0) <= target) { keep.add(b); total += b.est || 0; }
+    }));
+    const pool = all.filter((b) => keep.has(b));
+    return { title: v.title, type: "strength", blocks: [skip, warm, ...pool], dropped: all.length - pool.length, deload };
   } else {
     const v = cardioBlocks(state.cardioVariant, state.cardioCycle, budget, deload);
     const skip = skipWarmup(budget);
-    if (recentHeavyCore) skip.note += " Core was loaded last session — keep any core activation light today, just switch it on, don't over-exert.";
+    if (recentHeavyCore) skip.note += " Core was loaded last session, keep any core activation light today, just switch it on, don't over-exert.";
     return { title: v.title, type: "cardio", blocks: [skip, ...v.blocks], dropped: 0, deload };
   }
 };
@@ -362,9 +500,9 @@ const totalEst = (s) => s.blocks.reduce((a, b) => a + (b.est || 0), 0);
 // ---------- Apple Watch workout type ----------
 const appleType = (session) => {
   const t = session.title;
-  if (t.includes("Engine Triplet")) return { rec: "High Intensity Interval Training", why: "mixed bike/row/run blocks — HIIT tracks the effort best" };
-  if (t.includes("Power & Med Ball")) return { rec: "High Intensity Interval Training", why: "explosive circuit + strides — HIIT estimates the burn best" };
-  if (session.type === "strength") return { rec: "Functional Strength Training", why: "right profile for circuit + barbell work" };
+  if (t.includes("Engine Triplet")) return { rec: "High Intensity Interval Training", why: "mixed bike/row/run blocks, HIIT tracks the effort best" };
+  if (t.includes("Plyo")) return { rec: "High Intensity Interval Training", why: "jumps, throws and strides: HIIT estimates the burn best" };
+  if (session.type === "strength") return { rec: "Functional Strength Training", why: "right profile for bodyweight strength and core work" };
   if (t.includes("Padel")) return { rec: "Tennis", why: "closest racquet-sport profile (no padel option)" };
   if (t.includes("Sprint")) return { rec: "Running (Indoor)", why: "treadmill intervals" };
   return { rec: "Running (Outdoor)", why: "steady run" };
@@ -418,7 +556,7 @@ function Timer({ seconds, accent }) {
   );
 }
 
-// ---------- Exercise image: two stills (start / finish). Tap to flip — no auto-motion. ----------
+// ---------- Exercise image: two stills (start / finish). Tap to flip, no auto-motion. ----------
 function ExImg({ id, alt }) {
   const [frame, setFrame] = useState(0);
   const imgStyle = (visible) => ({
@@ -426,11 +564,11 @@ function ExImg({ id, alt }) {
     opacity: visible ? 1 : 0, transition: "opacity 0.2s ease",
   });
   return (
-    <div onClick={() => setFrame((f) => 1 - f)} role="button" aria-label={`${alt} positions — tap to flip`}
+    <div onClick={() => setFrame((f) => 1 - f)} role="button" aria-label={`${alt} positions, tap to flip`}
       style={{ position: "relative", height: 170, marginTop: 10, borderRadius: 10, cursor: "pointer",
       overflow: "hidden", background: "#0d0d0d", border: "1px solid #1f1f1f" }}>
-      <img src={`${EXDB}${id}/0.jpg`} alt={`${alt} — start position`} style={imgStyle(frame === 0)} />
-      <img src={`${EXDB}${id}/1.jpg`} alt={`${alt} — finish position`} style={imgStyle(frame === 1)} />
+      <img src={`${EXDB}${id}/0.jpg`} alt={`${alt}, start position`} style={imgStyle(frame === 0)} />
+      <img src={`${EXDB}${id}/1.jpg`} alt={`${alt}, finish position`} style={imgStyle(frame === 1)} />
       <span style={{ position: "absolute", right: 8, bottom: 8, fontSize: 10, fontWeight: 700,
         fontFamily: "'JetBrains Mono', monospace", letterSpacing: "0.08em", textTransform: "uppercase",
         background: "rgba(10,10,10,0.75)", color: "#d4ff3f", borderRadius: 6, padding: "3px 8px" }}>
@@ -466,10 +604,10 @@ export default function App() {
   useEffect(() => { (async () => {
     try { const r = await storage.get(KEY); if (r && r.value) { setState({ ...JSON.parse(r.value), loaded: true }); return; } } catch (e) {}
     const sample = [
-      { date: "sample", type: "strength", title: "Strength A — Core & Pull Focus", budget: 60, feel: "right", niggle: "good", hit: "most", seed: true },
-      { date: "sample", type: "cardio", title: "Cardio — Sprint Ladder Run", budget: 30, feel: "brutal", niggle: "good", hit: "all", seed: true },
-      { date: "sample", type: "strength", title: "Strength B — Legs & Anti-Rotation", budget: 90, feel: "right", niggle: "tweaked", hit: "most", seed: true },
-      { date: "sample", type: "cardio", title: "Cardio — Padel", budget: 90, feel: "easy", niggle: "good", hit: "all", seed: true },
+      { date: "sample", type: "strength", title: "Strength A: Core & Pull Focus", budget: 60, feel: "right", niggle: "good", hit: "most", seed: true },
+      { date: "sample", type: "cardio", title: "Cardio: Sprint Ladder Run", budget: 30, feel: "brutal", niggle: "good", hit: "all", seed: true },
+      { date: "sample", type: "strength", title: "Strength B: Legs & Anti-Rotation", budget: 90, feel: "right", niggle: "tweaked", hit: "most", seed: true },
+      { date: "sample", type: "cardio", title: "Cardio: Padel", budget: 90, feel: "easy", niggle: "good", hit: "all", seed: true },
     ];
     setState((s) => ({ ...s, log: sample, loaded: true }));
   })(); }, []);
@@ -489,7 +627,7 @@ export default function App() {
       n.goodStreak = hadProblem ? 0 : s.goodStreak + 1;
       n.sessionsDone = s.sessionsDone + 1;
       const realLog = (s.log || []).filter((l) => !l.seed);
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localDate();
       if (external) {
         // outside class (HIIT etc.): logged + counts toward fatigue, but does NOT
         // advance the strength<->cardio rotation or its progression cycles.
@@ -507,11 +645,11 @@ export default function App() {
         n.deloadNext = s.deloadNext ? false : hadProblem;
         if (s.dayType === "strength") {
           n.strengthCycle = s.strengthCycle + step;
-          n.strengthVariant = (s.strengthVariant + 1) % 3;
+          n.strengthVariant = (s.strengthVariant + 1) % STRENGTH_N;
           n.dayType = "cardio";
         } else {
           n.cardioCycle = s.cardioCycle + step;
-          n.cardioVariant = (s.cardioVariant + 1) % 3;
+          n.cardioVariant = (s.cardioVariant + 1) % CARDIO_N;
           n.dayType = "strength";
         }
         // lightweight snapshot of what the session actually was, so it can be
@@ -547,19 +685,19 @@ export default function App() {
       { v: 60, label: "Standard", sub: "~50-60 min · full session" },
       { v: 90, label: "Long", sub: "~75-90 min · everything + extra rounds" },
     ];
-    // variant picker — choose today's session instead of forced rotation
+    // variant picker, choose today's session instead of forced rotation
     const accentCol = isStrength ? ACCENT : "#7d9aff";
     const variantTitles = isStrength
-      ? [0, 1, 2].map((i) => strengthBlocks(i, state.strengthCycle, false).title)
-      : [0, 1, 2].map((i) => cardioBlocks(i, state.cardioCycle, budget, false).title);
+      ? Array.from({ length: STRENGTH_N }, (_, i) => strengthBlocks(i, state.strengthCycle, false).title)
+      : Array.from({ length: CARDIO_N }, (_, i) => cardioBlocks(i, state.cardioCycle, budget, false).title);
     const activeVariant = isStrength ? state.strengthVariant : state.cardioVariant;
     const pickVariant = (i) => setState((s) => {
       const n = { ...s, [isStrength ? "strengthVariant" : "cardioVariant"]: i };
       persist(n); return n;
     });
-    const shortTitle = (t) => (t.split("—")[1] || t).trim();
+    const shortTitle = (t) => (t.split(/[:—]/)[1] || t).trim();
     // weekly calorie-burn goal: sum calories logged since Monday vs the target
-    const weekStart = (() => { const d = new Date(); const off = (d.getDay() + 6) % 7; d.setDate(d.getDate() - off); return d.toISOString().slice(0, 10); })();
+    const weekStart = (() => { const d = new Date(); const off = (d.getDay() + 6) % 7; d.setDate(d.getDate() - off); return localDate(d); })();
     const weekCals = (state.log || []).filter((l) => l.date >= weekStart && l.calories).reduce((a, l) => a + (Number(l.calories) || 0), 0);
     const target = Number(state.weeklyCalTarget) || 0;
     const remaining = Math.max(0, target - weekCals);
@@ -597,10 +735,10 @@ export default function App() {
               </div>
             </>
           ) : (
-            <div style={{ fontSize: 13, color: "#777", marginTop: 8, lineHeight: 1.4 }}>Set a weekly burn goal — sessions log calories from your Watch and count toward it.</div>
+            <div style={{ fontSize: 13, color: "#777", marginTop: 8, lineHeight: 1.4 }}>Set a weekly burn goal, sessions log calories from your Watch and count toward it.</div>
           )}
         </div>
-        {/* training principles — the north star */}
+        {/* training principles, the north star */}
         <div style={{ background: "#101010", border: "1px solid #1f1f1f", borderRadius: 14, padding: "14px 16px", marginBottom: 16 }}>
           <button onClick={() => setShowPrinciples((p) => !p)} style={{ width: "100%", background: "none", border: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", padding: 0 }}>
             <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", color: "#888" }}>Training principles</span>
@@ -624,7 +762,7 @@ export default function App() {
           <div style={{ fontSize: 20, fontWeight: 700, color: "#fff", marginTop: 6 }}>{session.title}</div>
           {state.deloadNext && (
             <div style={{ fontSize: 12, color: "#fbbf24", marginTop: 8, lineHeight: 1.4 }}>
-              ⚑ Backing off this session — you flagged a rough one last time. Rounds reduced; let your body catch up.
+              ⚑ Backing off this session, you flagged a rough one last time. Rounds reduced; let your body catch up.
             </div>
           )}
         </div>
@@ -685,7 +823,7 @@ export default function App() {
         <button onClick={() => setPhase("time")} style={{ background: "none", border: "none", color: "#666", fontSize: 13, cursor: "pointer", fontFamily: "'JetBrains Mono', monospace", marginBottom: 14 }}>back</button>
         <h2 style={{ fontSize: 26, fontWeight: 700, color: "#fff", margin: "0 0 4px" }}>Feel-trend</h2>
         <p style={{ color: "#888", fontSize: 13, marginBottom: 24, fontFamily: "'JetBrains Mono', monospace" }}>
-          {log.some((l) => l.seed) ? "sample data — replaced once you log real sessions" : `${log.length} sessions · oldest → newest`}
+          {log.some((l) => l.seed) ? "sample data, replaced once you log real sessions" : `${log.length} sessions · oldest → newest`}
         </p>
         <div style={{ background: "#111", border: "1px solid #1f1f1f", borderRadius: 14, padding: 18, marginBottom: 16 }}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 7, alignItems: "center" }}>
@@ -757,7 +895,7 @@ export default function App() {
           </div>
         )}
         {blocks.length === 0 ? (
-          <p style={{ fontSize: 13, color: "#888", lineHeight: 1.5 }}>No detailed breakdown was saved for this session — just the summary above.</p>
+          <p style={{ fontSize: 13, color: "#888", lineHeight: 1.5 }}>No detailed breakdown was saved for this session, just the summary above.</p>
         ) : blocks.map((b, bi) => (
           <div key={bi} style={{ border: "1px solid #1f1f1f", borderRadius: 14, padding: 16, marginBottom: 12, background: "#111" }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", marginBottom: 10 }}>{b.name}</div>
@@ -771,7 +909,7 @@ export default function App() {
                       {it.detail && <span style={{ fontSize: 11, color: "#777", marginLeft: 8, fontFamily: "'JetBrains Mono', monospace" }}>{it.detail}</span>}
                       {rec.value && <div style={{ fontSize: 11, color: "#9a9a6a", marginTop: 3, fontFamily: "'JetBrains Mono', monospace" }}>actual: {rec.value}</div>}
                     </div>
-                    <span style={statusStyle(rec.done)}>{rec.done === "complete" ? "done" : rec.done === "incomplete" ? "missed" : "—"}</span>
+                    <span style={statusStyle(rec.done)}>{rec.done === "complete" ? "done" : rec.done === "incomplete" ? "missed" : "-"}</span>
                   </div>
                 );
               })}
@@ -803,7 +941,7 @@ export default function App() {
       <div style={page}>{font}<div style={wrap}>
         <button onClick={() => { if (external) { setExternal(null); setPhase("time"); } else setPhase("workout"); }} style={{ background: "none", border: "none", color: "#666", fontSize: 13, cursor: "pointer", fontFamily: "'JetBrains Mono', monospace", marginBottom: 12 }}>{external ? "‹ cancel" : "‹ back to session"}</button>
         <h2 style={{ fontSize: 26, fontWeight: 700, color: "#fff", margin: "0 0 6px" }}>{external ? "Log a class" : "Session done"}</h2>
-        <p style={{ color: "#888", fontSize: 13, marginBottom: 20, lineHeight: 1.5 }}>{external ? "Record something you did outside the app — it still counts toward your fatigue tracking and weekly burn." : "Quick check-in — tunes your next sessions. Use ‹ back to session any time to check what you did; your answers stay put."}</p>
+        <p style={{ color: "#888", fontSize: 13, marginBottom: 20, lineHeight: 1.5 }}>{external ? "Record something you did outside the app, it still counts toward your fatigue tracking and weekly burn." : "Quick check-in, tunes your next sessions. Use ‹ back to session any time to check what you did; your answers stay put."}</p>
         {external ? (
           <div style={{ background: "rgba(125,154,255,0.06)", border: "1px solid #2a3a66", borderRadius: 12, padding: "14px 16px", marginBottom: 26 }}>
             <div style={{ fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", color: "#7d9aff", fontFamily: "'JetBrains Mono', monospace", marginBottom: 10 }}>What did you do?</div>
@@ -830,7 +968,7 @@ export default function App() {
           { v: "all", label: "All of them", c: "#4ade80" }, { v: "most", label: "Most", c: ACCENT }, { v: "short", label: "Fell short", c: "#fbbf24" }]} />
         <div style={{ marginBottom: 22 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 4 }}>What worked? What didn't?</div>
-          <div style={{ fontSize: 12, color: "#777", marginBottom: 10 }}>Optional — notes save with the session so you can look back.</div>
+          <div style={{ fontSize: 12, color: "#777", marginBottom: 10 }}>Optional: notes save with the session so you can look back.</div>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4}
             placeholder="e.g. felt strong on goblet squats · left knee niggle on lunges · ran out of time for the rower finisher"
             style={{ width: "100%", boxSizing: "border-box", background: "#111", border: "1px solid #262626", borderRadius: 10,
@@ -839,7 +977,7 @@ export default function App() {
         </div>
         <div style={{ marginBottom: 22 }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 4 }}>Calories burned</div>
-          <div style={{ fontSize: 12, color: "#777", marginBottom: 10 }}>Optional — read it off your Watch. Counts toward your weekly burn goal.</div>
+          <div style={{ fontSize: 12, color: "#777", marginBottom: 10 }}>Optional: read it off your Watch. Counts toward your weekly burn goal.</div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <input type="number" inputMode="numeric" value={cals} onChange={(e) => setCals(e.target.value)} placeholder="e.g. 420"
               style={{ width: 120, background: "#111", border: "1px solid #262626", borderRadius: 10, color: "#e5e5e5", padding: "11px 14px", fontSize: 14, fontFamily: "'JetBrains Mono', monospace" }} />
@@ -853,7 +991,7 @@ export default function App() {
           {external ? "Log this class" : `Save & rotate to ${isStrength ? "Cardio" : "Strength"}`}
         </button>
         {(feel === "brutal" || niggle === "tweaked") ? (
-          <p style={{ textAlign: "center", color: "#fbbf24", fontSize: 12, marginTop: 14, lineHeight: 1.5 }}>Your next built session will back off — fewer rounds, recovery first.</p>
+          <p style={{ textAlign: "center", color: "#fbbf24", fontSize: 12, marginTop: 14, lineHeight: 1.5 }}>Your next built session will back off, fewer rounds, recovery first.</p>
         ) : feel === "easy" && !external ? (
           <p style={{ textAlign: "center", color: "#4ade80", fontSize: 12, marginTop: 14 }}>Targets will step up faster next time.</p>
         ) : null}
@@ -887,7 +1025,7 @@ export default function App() {
       </div>
       {session.dropped > 0 && (
         <p style={{ fontSize: 12, color: "#888", marginBottom: 18, lineHeight: 1.5 }}>
-          Trimmed to fit your window — dropped {session.dropped} lower-priority block{session.dropped > 1 ? "s" : ""}. The main work is all here; a focused short session still counts.
+          Trimmed to fit your window, dropped {session.dropped} lower-priority block{session.dropped > 1 ? "s" : ""}. The main work is all here; a focused short session still counts.
         </p>
       )}
 
@@ -922,7 +1060,7 @@ export default function App() {
                   {CUE[item.label] && <div style={{ fontSize: 12, color: "#9a9a6a", marginTop: 4, lineHeight: 1.4 }}>{CUE[item.label]}</div>}
                   {item.rest && <div style={{ fontSize: 11, color: "#7d9aff", marginTop: 4, fontFamily: "'JetBrains Mono', monospace" }}>⏱ rest {item.rest}</div>}
                   {item.type === "time" && <Timer seconds={item.seconds} accent={ACCENT} />}
-                  {item.type === "manual" && <div style={{ marginTop: 4, fontSize: 12, color: "#666", fontStyle: "italic" }}>self-paced — use your phone timer</div>}
+                  {item.type === "manual" && <div style={{ marginTop: 4, fontSize: 12, color: "#666", fontStyle: "italic" }}>self-paced, use your phone timer</div>}
                   {(() => {
                     const k = `${bi}-${ii}`;
                     const rec = itemLog[k] || {};
