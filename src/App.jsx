@@ -564,6 +564,39 @@ const DAYS = {
 };
 const SCHEDULE = { 1: "power1", 2: "upper", 3: "rec1", 4: "power2", 5: "engine", 6: "speed", 0: "rec2" };
 
+// ---------- weekly step-up inside each phase ----------
+// step = how many normal (not lighter) weeks have already passed in this phase, capped at 3.
+// Each step: +1 rep and +5s on holds for strength, core and finishers; jumps get +1 rep from step 2
+// (quality first); easy runs get +1 minute. Lighter weeks get no step-up.
+const PHASE_START = { 1: 1, 2: 5, 3: 11 };
+const stepOf = (week) => {
+  let n = 0;
+  for (let w = PHASE_START[phaseOf(week)]; w < week; w++) if (w % 4 !== 0) n++;
+  return Math.min(3, n);
+};
+const NO_STEP = /get-up|carry|sprint|run|row|bike|jog|pedal|dead hang|foam/i;
+const bumpText = (d, addReps, addSecs) => d.replace(/^(\d+\s*x\s*)?(\d+)(?:-(\d+))?(?!\d)(s\b|\s*(?:min|m\b|km))?/, (all, sets = "", a, b, unit) => {
+  if (unit && !/^s$/.test(unit)) return all; // minutes or metres: leave alone
+  const add = unit ? addSecs : addReps;
+  if (!add) return all;
+  return `${sets}${Number(a) + add}${b ? "-" + (Number(b) + add) : ""}${unit || ""}`;
+});
+const stepItem = (it, cat, step) => {
+  if (!step || NO_STEP.test(it.label)) {
+    if (step && cat === "run" && it.type === "time" && it.seconds >= 600) return { ...it, seconds: it.seconds + 60 * step, detail: it.detail && it.detail.replace(/^(\d+)\s*min/, (m, n) => `${Number(n) + step} min`) };
+    return it;
+  }
+  if (cat === "plyo") return step >= 2 && it.type !== "time" ? { ...it, detail: bumpText(it.detail || "", 1, 0) } : it;
+  if (!["strength", "core", "finish"].includes(cat)) return it;
+  if (it.type === "time") {
+    if (it.seconds > 90) return it;
+    const sec = it.seconds + 5 * step;
+    return { ...it, seconds: sec, detail: (it.detail || "").replace(/^(\d+)s/, `${sec}s`) };
+  }
+  const detail = bumpText(it.detail || "", step, 5 * step);
+  return { ...it, detail, ...(it.work ? { work: it.work + 3 * step } : {}) };
+};
+
 // ---------- building a session ----------
 const buildSession = (dayKey, week, variant, length, lighter, trim = {}) => {
   const def = DAYS[dayKey];
@@ -593,7 +626,9 @@ const buildSession = (dayKey, week, variant, length, lighter, trim = {}) => {
     ];
     if (length === 60) blocks.push(FINISHERS[def.fin[variant]]);
   }
-  return { key: dayKey, title: def.title, kind: def.kind, watch: def.watch, focus: def.focus, walk: def.walk, blocks, phase, lighter };
+  const step = def.kind === "recover" || lighter ? 0 : stepOf(week);
+  if (step) blocks = blocks.map((b) => ({ ...b, items: b.items.map((it) => stepItem(it, b.cat, step)) }));
+  return { key: dayKey, title: def.title, kind: def.kind, watch: def.watch, focus: def.focus, walk: def.walk, blocks, phase, lighter, step };
 };
 
 // ---------- turning a session into a timed run-through ----------
@@ -1317,7 +1352,7 @@ export default function App() {
       <div style={page}><div style={wrap}>
         <div style={{ fontSize: 14, color: C.sub, fontWeight: 600 }}>{prettyDate(today)}</div>
         <h1 style={{ fontSize: 32, fontWeight: 800, margin: "2px 0 2px", letterSpacing: "-0.03em" }}>{hello}</h1>
-        <div style={{ fontSize: 14, color: C.sub, marginBottom: 16 }}>Week {week} of {totalWeeks} · {PHASES[phase]}{lighterWeek ? " · lighter week" : ""}</div>
+        <div style={{ fontSize: 14, color: C.sub, marginBottom: 16 }}>Week {week} of {totalWeeks} · {PHASES[phase]}{lighterWeek ? " · lighter week" : stepOf(week) ? ` · step-up ${stepOf(week)}: +${stepOf(week)} rep${stepOf(week) > 1 ? "s" : ""}, +${5 * stepOf(week)}s holds` : ""}</div>
 
         {/* the week */}
         <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
