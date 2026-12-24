@@ -80,35 +80,35 @@ const EXDB = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/ex
 const EX = {
   // warm-up + mobility
   "Skip rope": ["Light bounce on the balls of the feet, elbows in, turn the rope from the wrists.", "Rope_Jumping", ""],
-  "Cossack shift": ["Wide stance. Shift side to side into a deep side lunge, the other leg straight, toes up.", "", "hipsD", 3],
-  "Single-leg hip flexor rockback": ["Hands down, one knee forward. Rock back and forth to open the front of the hip.", "", "hipsS", 8],
-  "World's greatest stretch": ["Big lunge, elbow down to the inside of the front foot, then rotate and reach that arm to the sky.", "Worlds_Greatest_Stretch", "hipsS", 12],
-  "90/90 hip switch with leg extension": ["Sit with both knees bent at 90 degrees. Switch the knees side to side, then kick the back leg out long.", "", "hipsS", 16],
-  "90/90 hip reach": ["Sit in the 90/90 position, tall chest, and reach forward over the front shin.", "", "hipsS", 20],
+  "Cossack shift": ["Wide stance. Shift side to side into a deep side lunge, the other leg straight, toes up.", "", "hipsD", 4],
+  "Single-leg hip flexor rockback": ["Hands down, one knee forward. Rock back and forth to open the front of the hip.", "", "hipsS", 7],
+  "World's greatest stretch": ["Big lunge, elbow down to the inside of the front foot, then rotate and reach that arm to the sky.", "Worlds_Greatest_Stretch", "hipsS", 11],
+  "90/90 hip switch with leg extension": ["Sit with both knees bent at 90 degrees. Switch the knees side to side, then kick the back leg out long.", "", "hipsS", 15],
+  "90/90 hip reach": ["Sit in the 90/90 position, tall chest, and reach forward over the front shin.", "", "hipsS", 19],
   "Couch stretch": ["Back knee against a wall or bench, squeeze the glute, stay tall. Opens the front of the hip.", "", "hipAnkle", 0],
   "90/90 hip rotations": ["Sitting, rotate both knees side to side without using your hands. Slow.", "", "hipAnkle", 9],
   "Hip circles": ["Hold a wall, lift one knee and draw the biggest slow circle you can with it. Rest of the body still.", "", "hipAnkle", 42],
   "Squat-to-stand": ["Hold your toes, sink into a deep squat, then straighten the legs keeping hold. Repeat.", "", "hipAnkle", 57],
   "Knee-to-wall ankle rocks": ["Foot a few inches from a wall, drive the knee to the wall, heel stays down.", "", "hipAnkle", 15],
   "Figure 4": ["Lying, ankle over the opposite knee. Pull the legs in to stretch the glute.", "Ankle_On_The_Knee", "hipsD", 28],
-  "Hurdler stretch": ["Sit, one leg straight, the other folded. Fold forward over the straight leg with a flat back.", "Seated_Floor_Hamstring_Stretch", "hipsD", 24],
+  "Hurdler stretch": ["Sit, one leg straight, the other folded. Fold forward over the straight leg with a flat back.", "Seated_Floor_Hamstring_Stretch", "hipsD", 22],
   "Deep squat knee taps": ["In a deep squat, tap one knee toward the floor, then the other. Heels down.", "", "mobMon", 9],
   "Inchworm": ["Fold, walk the hands out to a plank, walk the feet in. Legs as straight as you can.", "Inchworm", ""],
   // jumps (plyometrics = short, explosive jumps)
-  "Pogo hops": ["Small fast bounces on the balls of the feet, like a pogo stick. Stiff ankles, hardly bend the knees.", "", "plyoStart", 3],
+  "Pogo hops": ["Small fast bounces on the balls of the feet, like a pogo stick. Stiff ankles, hardly bend the knees.", "", "plyoStart", 2],
   "Squat jump": ["Quarter squat, jump as tall as you can, land soft and quiet, hold the landing 2 seconds.", "Freehand_Jump_Squat", ""],
   "Box jump": ["Swing the arms, jump up onto the box, land soft in a quarter squat. Always step down.", "Front_Box_Jump", "plyo10", 8],
   "Broad jump": ["Load the hips, swing the arms, jump forward as far as you can and stick the landing.", "Standing_Long_Jump", ""],
   "Explosive plate hops": ["Fast two-footed hops over a weight plate. Off the ground as quickly as you can.", "", "athlete5", "slide 2"],
-  "Seated box jump": ["Sit on a box, feet planted, explode up and forward and stick the landing.", "Dumbbell_Seated_Box_Jump", "plyo10", 30],
-  "Split squat jumps": ["From a lunge, jump and switch legs in the air. Land soft, stay tall.", "Split_Jump", "combo60", 13],
-  "Lateral line hops": ["Two-footed hops side to side over a line. Quick and light.", "Lateral_Cone_Hops", "plyoStart", 8],
+  "Seated box jump": ["Sit on a box, feet planted, explode up and forward and stick the landing.", "Dumbbell_Seated_Box_Jump", "plyo10", 28],
+  "Split squat jumps": ["From a lunge, jump and switch legs in the air. Land soft, stay tall.", "Split_Jump", "combo60", 15],
+  "Lateral line hops": ["Two-footed hops side to side over a line. Quick and light.", "Lateral_Cone_Hops", "plyoStart", 7],
   "Tuck jumps": ["Jump straight up, knees to the chest, land quiet, go again.", "Knee_Tuck_Jump", ""],
   "Repeated broad jumps": ["Three broad jumps back to back. Land, rebound, go.", "Standing_Long_Jump", ""],
   "Step-up jumps": ["One foot on a box, drive up hard and jump off it, land back on the box, step down.", "", "plyoEase", 3],
-  "Skater bounds": ["Leap sideways off one leg like a speed skater, land on the other and hold 1 second.", "Lateral_Bound", "plyoEase", 12],
+  "Skater bounds": ["Leap sideways off one leg like a speed skater, land on the other and hold 1 second.", "Lateral_Bound", "plyoEase", 0],
   "Lateral split squat jumps": ["Side-on lunge, jump and switch sides, land soft and balanced.", "", "athlete5", "slide 3"],
-  "Single-leg hops": ["Hop forward on one leg, land soft on the same leg, knee over the toes.", "Single-Leg_Hop_Progression", "plyoStart", 5],
+  "Single-leg hops": ["Hop forward on one leg, land soft on the same leg, knee over the toes.", "Single-Leg_Hop_Progression", "plyoStart", 4],
   "Side-to-side box shuffle": ["One foot on a low box, shuffle across it side to side with fast feet.", "Side_to_Side_Box_Shuffle", ""],
   "Bulgarian split squat jumps": ["Back foot on a bench, drop into the split squat and jump up off the front leg.", "", "athlete5", "slide 5"],
   "Hurdle hops": ["Two-footed hops over low hurdles. As little time on the ground as possible.", "Hurdle_Hops", ""],
@@ -120,11 +120,11 @@ const EX = {
   // strength
   "Goblet squat": ["Hold the kettlebell at your chest, elbows inside the knees, sit deep, chest tall.", "Goblet_Squat", "kb20", 6],
   "Single-leg RDL": ["Balance on one leg, flat back, tip forward from the hip while the free leg reaches back. Feel the hamstring.", "Kettlebell_One-Legged_Deadlift", ""],
-  "Bulgarian split squat": ["Back foot up on a bench, drop straight down, torso tall, drive up through the front heel.", "Split_Squat_with_Dumbbells", "legDay", 24],
+  "Bulgarian split squat": ["Back foot up on a bench, drop straight down, torso tall, drive up through the front heel.", "Split_Squat_with_Dumbbells", "legDay", 23],
   "KB sumo deadlift": ["Wide stance, kettlebell between the feet, flat back, stand up tall.", "", ""],
-  "Reverse lunge and press": ["Step back into a lunge, press the kettlebell overhead at the bottom, stand up.", "", "explosive", 24],
-  "Cossack squat": ["Wide stance, sit deep into one leg, the other leg straight with toes up.", "", "hipsD", 3],
-  "Explosive box squat": ["Hold a weight at the chest, sit back onto a box, pause, then drive up as fast as you can.", "Dumbbell_Squat_To_A_Bench", "explosive", 42],
+  "Reverse lunge and press": ["Step back into a lunge, press the kettlebell overhead at the bottom, stand up.", "", "explosive", 23],
+  "Cossack squat": ["Wide stance, sit deep into one leg, the other leg straight with toes up.", "", "hipsD", 4],
+  "Explosive box squat": ["Hold a weight at the chest, sit back onto a box, pause, then drive up as fast as you can.", "Dumbbell_Squat_To_A_Bench", "explosive", 40],
   "Step-up with knee drive": ["Step up onto a box and drive the other knee high. Control the step down.", "Step-up_with_Knee_Raise", ""],
   "Copenhagen plank": ["Side plank with the top leg resting on a bench. Lift the hips and hold. Works the inner thigh.", "", ""],
   "Pull-ups": ["Palms away, start from a dead hang, chin over the bar, no swinging.", "Pullups", ""],
@@ -141,7 +141,7 @@ const EX = {
   "Pallof press": ["Band or cable side-on at chest height. Press it straight out, hold 2 seconds, don't let it twist you.", "Pallof_Press", ""],
   "KB around the worlds": ["Pass the kettlebell around your waist hand to hand. Hips still, core tight.", "", "kb250", 14],
   "Turkish get-up": ["Lying with the kettlebell locked out above you, stand up step by step, then reverse it. Slow.", "Kettlebell_Turkish_Get-Up_Lunge_style", ""],
-  "Lateral med-ball swings": ["Swing the ball side to side from hip to hip. Rotation from the core.", "", "explosive", 36],
+  "Lateral med-ball swings": ["Swing the ball side to side from hip to hip. Rotation from the core.", "", "explosive", 32],
   // kettlebell cardio
   "KB swings": ["Hinge at the hips, snap them forward, float the kettlebell to chest height. Arms are just hooks.", "One-Arm_Kettlebell_Swings", "kb250", 20],
   "KB halos": ["Circle the kettlebell around your head, close to the skull. Ribs down.", "", "kb250", 10],
@@ -164,15 +164,15 @@ const EX = {
   "Side plank": ["On one forearm, stack shoulders and hips, lift high, weight resting on the top hip.", "Side_Bridge", ""],
   "Dead bug": ["On your back, arms up, knees bent. Lower the opposite arm and leg slowly, lower back glued to the floor.", "Dead_Bug", ""],
   "Hanging knee raise": ["Hang from a bar or captain's chair. No swing: pull the knees to the chest with the abs, lower slowly.", "Hanging_Leg_Raise", "chair", 8],
-  "Stability ball pikes": ["Feet on the gym ball in a plank, lift the hips high into a V, roll back to the plank.", "", "ballCore", 9],
-  "Body saw": ["Forearms on the gym ball in a plank, rock forward and back from the shoulders. Body rigid.", "", "ballCore", 27],
-  "Stir the pot": ["Forearms on the gym ball in a plank, draw small circles each way. Hips still.", "", "ballCore", 24],
-  "Ball plank knee raises": ["Feet on the gym ball in a plank, pull one knee to the chest at a time.", "Exercise_Ball_Pull-In", "ballCore", 33],
-  "Dead bug ball pass": ["Dead bug, passing the gym ball from your hands to your knees and back.", "", "ballCore", 51],
+  "Stability ball pikes": ["Feet on the gym ball in a plank, lift the hips high into a V, roll back to the plank.", "", "ballCore", 6],
+  "Body saw": ["Forearms on the gym ball in a plank, rock forward and back from the shoulders. Body rigid.", "", "ballCore", 26],
+  "Stir the pot": ["Forearms on the gym ball in a plank, draw small circles each way. Hips still.", "", "ballCore", 21],
+  "Ball plank knee raises": ["Feet on the gym ball in a plank, pull one knee to the chest at a time.", "Exercise_Ball_Pull-In", "ballCore", 31],
+  "Dead bug ball pass": ["Dead bug, passing the gym ball from your hands to your knees and back.", "", "ballCore", 48],
   "KB rotational plank": ["High plank next to a kettlebell, rotate and press it to the sky, back down, switch.", "", "kbCore", 0],
-  "KB around-the-world plank": ["High plank, drag the kettlebell in a circle under and around you. Hips still.", "", "kbCore", 5],
+  "KB around-the-world plank": ["High plank, drag the kettlebell in a circle under and around you. Hips still.", "", "kbCore", 4],
   "KB plank drag": ["High plank, reach under and drag the kettlebell across to the other side. Hips don't rock.", "", "kbCore", 8],
-  "Seated compression leg lifts": ["Sit tall, legs straight, hands by the hips. Lift both heels off the floor and hold briefly.", "", "compress", 14],
+  "Seated compression leg lifts": ["Sit tall, legs straight, hands by the hips. Lift both heels off the floor and hold briefly.", "", "compress", 7],
   "V-sit hold": ["Balance on your bum with the legs and chest up in a V shape. Long spine.", "", "compress", 0],
   "Hanging knee raise around the worlds": ["Hanging, bring the knees up and round in a circle side to side.", "Hanging_Leg_Raise", "chair", 20],
   "Hollow hold": ["On your back, lower back pressed flat, arms and legs long and just off the floor.", "", ""],
@@ -189,21 +189,21 @@ const EX = {
   "Cossack to hip rotations": ["Side lunge, then turn the hip open and closed before switching.", "", "mobMon", 30],
   "Bird dog": ["On all fours, reach the opposite arm and leg out long, hold 2 seconds, switch. Hips level.", "", ""],
   "Foam roll": ["Slow rolling: legs, glutes, upper back. Pause on tight spots.", "Hamstring-SMR", "mobMon", 48],
-  "Seated straddle reach": ["Legs wide, sit tall, walk the hands forward. Breathe into it.", "The_Straddle", "hips6", 6],
-  "90/90 hip switches": ["Sitting in 90/90, switch the knees side to side, slow.", "", "hips6", 12],
-  "Cossack reach": ["Side lunge, reach toward the foot of the straight leg.", "", "hips6", 30],
-  "Frog hold": ["Deep wide squat, hands on the floor, elbows pushing the knees out.", "", "hips6", 36],
-  "Standing knee raise hold": ["Stand tall, lift one knee high and hold. Balance and hip flexors.", "", "hips6", 39],
-  "Leg swings": ["Hold a wall, swing one leg front to back, then side to side.", "", "hips6", 48],
+  "Seated straddle reach": ["Legs wide, sit tall, walk the hands forward. Breathe into it.", "The_Straddle", "hips6", 5],
+  "90/90 hip switches": ["Sitting in 90/90, switch the knees side to side, slow.", "", "hips6", 9],
+  "Cossack reach": ["Side lunge, reach toward the foot of the straight leg.", "", "hips6", 27],
+  "Frog hold": ["Deep wide squat, hands on the floor, elbows pushing the knees out.", "", "hips6", 33],
+  "Standing knee raise hold": ["Stand tall, lift one knee high and hold. Balance and hip flexors.", "", "hips6", 38],
+  "Leg swings": ["Hold a wall, swing one leg front to back, then side to side.", "", "hips6", 46],
   "Roller squeeze leg lifts": ["Lying, squeeze a foam roller between the knees, lift the legs slowly.", "", "back", 0],
-  "Roller squeeze rock backs": ["Squeeze the roller between the knees, rock the knees toward the chest.", "", "back", 4],
-  "Scorpion cross-overs": ["Face down, swing one heel across toward the opposite hand. Slow.", "", "back", 12],
+  "Roller squeeze rock backs": ["Squeeze the roller between the knees, rock the knees toward the chest.", "", "back", 3],
+  "Scorpion cross-overs": ["Face down, swing one heel across toward the opposite hand. Slow.", "", "back", 8],
   "Bear hover rock backs": ["Bear hold, rock the hips back toward the heels and forward again.", "", "back", 18],
   // from the 60-rep combo (@russ_b1) and the explosive leg day (@stepxplosion)
-  "Squat with oblique twist": ["Bodyweight squat. As you stand, twist and drive one elbow toward the opposite knee. Alternate sides.", "", "combo60", 3],
+  "Squat with oblique twist": ["Bodyweight squat. As you stand, twist and drive one elbow toward the opposite knee. Alternate sides.", "", "combo60", 2],
   "Squat thrust with jump": ["Hands down, jump the feet back to a plank, jump them back in, then jump up tall. A burpee without the push-up.", "", "combo60", 24],
   "Mountain climbers": ["High plank, drive the knees to the chest one at a time, fast. Hips stay level.", "Mountain_Climbers", "combo60", 44],
-  "Push-ups": ["Hands under the shoulders, body in one straight line, chest to the floor, push up.", "Pushups", "combo60", 52],
+  "Push-ups": ["Hands under the shoulders, body in one straight line, chest to the floor, push up.", "Pushups", "combo60", 51],
   "Tyson push-ups": ["A push-up where you dip the head and shoulders to one side, then the other, like slipping a punch.", "", "combo60", 60],
   "Kneeling jump": ["Kneel tall, swing the arms and snap the hips to jump up onto your feet in a squat. Stick the landing.", "", "legDay", 57],
   "Balance-pad landing stick": ["Hop off one foot and land on the other on a balance pad. Freeze for 2 seconds, knee over the toes. Hop back.", "", "legDay", 33],
@@ -233,7 +233,64 @@ function useOnline() {
 // ---------- your own copies of your saved reels ----------
 // Saf saves a reel to his phone, adds it once in the app, and it is kept ONLY on this phone
 // (IndexedDB, never uploaded). The app then plays just that move's few seconds, on a loop.
-const VIDEO_REELS = [...new Set(Object.values(EX).map((e) => e[2]).filter((k) => k && REELS[k] && REELS[k][0] === "reel"))];
+// exact seconds of each move inside Saf's own saved copy of the reel (checked frame by frame, 24 Dec 2026)
+const CLIPS = {
+  "Stability ball pikes": [6, 14],
+  "Stir the pot": [21, 26],
+  "Body saw": [26, 31],
+  "Ball plank knee raises": [31, 37],
+  "Dead bug ball pass": [48, 55],
+  "Cossack squat": [4, 10],
+  "Cossack shift": [4, 10],
+  "Lateral lunge": [10, 15],
+  "Hurdler stretch": [22, 28],
+  "Figure 4": [28, 34],
+  "Single-leg hip flexor rockback": [7, 11],
+  "World's greatest stretch": [11, 15],
+  "90/90 hip switch with leg extension": [15, 19],
+  "90/90 hip reach": [19, 22],
+  "Seated straddle reach": [5, 9],
+  "90/90 hip switches": [9, 18],
+  "Cossack reach": [27, 33],
+  "Frog hold": [33, 38],
+  "Standing knee raise hold": [38, 45],
+  "Leg swings": [46, 56],
+  "KB rotational plank": [0, 4],
+  "KB around-the-world plank": [4, 8],
+  "KB plank drag": [8, 15.5],
+  "Pogo hops": [2, 4],
+  "Single-leg hops": [4, 7],
+  "Lateral line hops": [7, 10],
+  "Step-up jumps": [3, 7],
+  "Skater bounds": [0, 3],
+  "Box jump": [8, 11],
+  "Seated box jump": [28, 32],
+  "Roller squeeze leg lifts": [0, 3],
+  "Roller squeeze rock backs": [3, 8],
+  "Scorpion cross-overs": [8, 15],
+  "Bear hover rock backs": [18, 21],
+  "Explosive press-ups": [0, 10],
+  "Tempo push-ups": [0, 10],
+  "Squat with oblique twist": [2, 15],
+  "Split squat jumps": [15, 24],
+  "Squat thrust with jump": [24, 34],
+  "Mountain climbers": [44, 51],
+  "Push-ups": [51, 60],
+  "Tyson push-ups": [60, 70],
+  "V-sit hold": [0, 7],
+  "Seated compression leg lifts": [7, 17],
+  "Reverse lunge and press": [23, 28],
+  "Lateral med-ball swings": [32, 35],
+  "Explosive box squat": [40, 44],
+  "Bulgarian split squat": [23, 30],
+  "Balance-pad landing stick": [33, 40],
+  "Kneeling jump": [57, 63],
+  "Explosive plate hops": [0, 3.8],
+  "Lateral split squat jumps": [3.8, 10.5],
+  "Bulgarian split squat jumps": [21.8, 29.8],
+};
+const canVideo = (k) => !!(k && REELS[k] && (REELS[k][0] === "reel" || Object.keys(CLIPS).some((n) => EX[n] && EX[n][2] === k)));
+const VIDEO_REELS = [...new Set(Object.values(EX).map((e) => e[2]).filter(canVideo))];
 const movesInReel = (k) => Object.keys(EX).filter((n) => EX[n][2] === k);
 const vidDB = () => new Promise((res, rej) => {
   const r = indexedDB.open("coach-videos", 1);
@@ -276,9 +333,22 @@ async function removeReelVideo(k) {
   if (videoURLs[k]) { URL.revokeObjectURL(videoURLs[k]); delete videoURLs[k]; }
   videoChanged();
 }
+// add several saved reels in one go: each file is matched to its reel by the [key] in its name, else by its title
+function reelForFile(name) {
+  const m = name.match(/\[([A-Za-z0-9]+)\]/); if (m && VIDEO_REELS.includes(m[1])) return m[1];
+  const low = name.toLowerCase();
+  return VIDEO_REELS.find((k) => low.includes(REELS[k][3].toLowerCase()) || low.includes(REELS[k][1].toLowerCase())) || null;
+}
+async function addManyReelVideos(files) {
+  let added = 0; const missed = [];
+  for (const f of files) { const k = reelForFile(f.name); if (k) { await addReelVideo(k, f); added++; } else missed.push(f.name); }
+  return { added, missed };
+}
 // the few seconds of the reel that show this move: from its start to the next move's start
 function clipFor(name) {
-  const e = EX[name]; if (!e || !e[2] || !REELS[e[2]] || REELS[e[2]][0] !== "reel") return null;
+  const e = EX[name]; if (!e || !e[2] || !REELS[e[2]]) return null;
+  if (CLIPS[name]) return { k: e[2], start: CLIPS[name][0], end: CLIPS[name][1] };
+  if (REELS[e[2]][0] !== "reel") return null;
   const start = typeof e[3] === "number" ? e[3] : 0;
   const later = movesInReel(e[2]).map((n) => EX[n][3]).filter((t) => typeof t === "number" && t > start);
   // stop at the next move, and never loop more than 10 seconds (some reels have extra moves in between)
@@ -753,6 +823,25 @@ function ReelRow({ k }) {
     </div>
   );
 }
+function AddAllButton() {
+  const ref = useRef(null);
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <div style={{ margin: "10px 0 6px" }}>
+      <input ref={ref} type="file" accept="video/*" multiple style={{ display: "none" }} onChange={async (e) => {
+        const fs = [...(e.target.files || [])]; e.target.value = ""; if (!fs.length) return;
+        setBusy(true); setMsg("");
+        try { const r = await addManyReelVideos(fs); setMsg(`Added ${r.added} reel${r.added === 1 ? "" : "s"}.` + (r.missed.length ? ` Couldn't match: ${r.missed.join(", ")}. Add those with the row buttons below.` : "")); }
+        catch { setMsg("Something went wrong adding them. Try a few at a time."); }
+        finally { setBusy(false); }
+      }} />
+      <button onClick={() => ref.current && ref.current.click()} style={{ width: "100%", padding: "14px", borderRadius: 14, border: "none", background: C.ink, color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer", fontFamily: FONT }}>{busy ? "Adding..." : "Add all at once"}</button>
+      <div style={{ fontSize: 13, color: C.sub, marginTop: 6, lineHeight: 1.45 }}>Pick every video in the Dropbox folder "Coach reel videos", then "Ready for the app". Each one finds its own reel.</div>
+      {msg && <div style={{ fontSize: 13, color: C.rest, fontWeight: 700, marginTop: 6 }}>{msg}</div>}
+    </div>
+  );
+}
 function ReelVideos() {
   const [count, setCount] = useState(0);
   useEffect(() => { const f = () => videoStore.keys().then((ks) => setCount(ks.filter((k) => VIDEO_REELS.includes(k)).length)); f(); videoListeners.add(f); return () => videoListeners.delete(f); }, []);
@@ -762,6 +851,7 @@ function ReelVideos() {
       <div style={{ fontSize: 14, color: C.sub, lineHeight: 1.5, margin: "8px 0 4px" }}>
         Add a reel once and every move in it plays right in the workout: just that move, silent, on a loop, even with no signal. Save the reel to your phone first (in Instagram tap the share arrow, then Download; if there's no Download, screen-record it). Videos stay on this phone only. Tap ✓ Added to remove one.
       </div>
+      <AddAllButton />
       {VIDEO_REELS.map((k) => <ReelRow key={k} k={k} />)}
     </div>
   );
@@ -769,7 +859,7 @@ function ReelVideos() {
 
 function ReelVideoNote({ k }) {
   const url = useReelVideo(k);
-  if (REELS[k][0] !== "reel") return null;
+  if (!canVideo(k)) return null;
   return url
     ? <div style={{ fontSize: 13, color: C.rest, fontWeight: 700, marginTop: 10, textAlign: "center" }}>✓ This reel is on your phone, so the move plays in the workout</div>
     : <div style={{ marginTop: 12 }}>
