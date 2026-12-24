@@ -85,14 +85,14 @@ const EX = {
   "World's greatest stretch": ["Big lunge, elbow down to the inside of the front foot, then rotate and reach that arm to the sky.", "Worlds_Greatest_Stretch", "hipsS", 11],
   "90/90 hip switch with leg extension": ["Sit with both knees bent at 90 degrees. Switch the knees side to side, then kick the back leg out long.", "", "hipsS", 15],
   "90/90 hip reach": ["Sit in the 90/90 position, tall chest, and reach forward over the front shin.", "", "hipsS", 19],
-  "Couch stretch": ["Back knee against a wall or bench, squeeze the glute, stay tall. Opens the front of the hip.", "", "hipAnkle", 0],
+  "Couch stretch": ["Back knee against a wall or bench, squeeze the glute, stay tall. Opens the front of the hip.", "", "hipAnkle", 40],
   "90/90 hip rotations": ["Sitting, rotate both knees side to side without using your hands. Slow.", "", "hipAnkle", 9],
-  "Hip circles": ["Hold a wall, lift one knee and draw the biggest slow circle you can with it. Rest of the body still.", "", "hipAnkle", 42],
-  "Squat-to-stand": ["Hold your toes, sink into a deep squat, then straighten the legs keeping hold. Repeat.", "", "hipAnkle", 57],
-  "Knee-to-wall ankle rocks": ["Foot a few inches from a wall, drive the knee to the wall, heel stays down.", "", "hipAnkle", 15],
+  "Hip circles": ["Hold a wall, lift one knee and draw the biggest slow circle you can with it. Rest of the body still.", "", "hipAnkle", 24],
+  "Squat-to-stand": ["Hold your toes, sink into a deep squat, then straighten the legs keeping hold. Repeat.", "", "hipAnkle", 37],
+  "Knee-to-wall ankle rocks": ["Foot a few inches from a wall, drive the knee to the wall, heel stays down.", "", "hipAnkle", 0],
   "Figure 4": ["Lying, ankle over the opposite knee. Pull the legs in to stretch the glute.", "Ankle_On_The_Knee", "hipsD", 28],
   "Hurdler stretch": ["Sit, one leg straight, the other folded. Fold forward over the straight leg with a flat back.", "Seated_Floor_Hamstring_Stretch", "hipsD", 22],
-  "Deep squat knee taps": ["In a deep squat, tap one knee toward the floor, then the other. Heels down.", "", "mobMon", 9],
+  "Deep squat knee taps": ["In a deep squat, tap one knee toward the floor, then the other. Heels down.", "", "mobMon", 8],
   "Inchworm": ["Fold, walk the hands out to a plank, walk the feet in. Legs as straight as you can.", "Inchworm", ""],
   // jumps (plyometrics = short, explosive jumps)
   "Pogo hops": ["Small fast bounces on the balls of the feet, like a pogo stick. Stiff ankles, hardly bend the knees.", "", "plyoStart", 2],
@@ -139,12 +139,12 @@ const EX = {
   "Lateral lunge": ["Hold a weight at the chest, big step to the side, sit into that hip, push back to the middle.", "", "hipsD", 10],
   "KB windmill": ["Kettlebell locked out overhead, eyes on it, tip sideways reaching the other hand down to the floor.", "Kettlebell_Windmill", ""],
   "Pallof press": ["Band or cable side-on at chest height. Press it straight out, hold 2 seconds, don't let it twist you.", "Pallof_Press", ""],
-  "KB around the worlds": ["Pass the kettlebell around your waist hand to hand. Hips still, core tight.", "", "kb250", 14],
+  "KB around the worlds": ["Pass the kettlebell around your waist hand to hand. Hips still, core tight.", "", "kb250", 13],
   "Turkish get-up": ["Lying with the kettlebell locked out above you, stand up step by step, then reverse it. Slow.", "Kettlebell_Turkish_Get-Up_Lunge_style", ""],
   "Lateral med-ball swings": ["Swing the ball side to side from hip to hip. Rotation from the core.", "", "explosive", 32],
   // kettlebell cardio
-  "KB swings": ["Hinge at the hips, snap them forward, float the kettlebell to chest height. Arms are just hooks.", "One-Arm_Kettlebell_Swings", "kb250", 20],
-  "KB halos": ["Circle the kettlebell around your head, close to the skull. Ribs down.", "", "kb250", 10],
+  "KB swings": ["Hinge at the hips, snap them forward, float the kettlebell to chest height. Arms are just hooks.", "One-Arm_Kettlebell_Swings", "kb250", 19],
+  "KB halos": ["Circle the kettlebell around your head, close to the skull. Ribs down.", "", "kb250", 9],
   "KB squeeze press": ["Squeeze the kettlebell between your palms at the chest and press it straight out.", "", "kb250", 24],
   "Reverse lunge": ["Step back, back knee toward the floor, drive up through the front heel.", "Dumbbell_Rear_Lunge", "kb20", 8],
   "Push-up + mountain climbers": ["One push-up, then 4 fast mountain climbers. Repeat.", "Mountain_Climbers", "kb20", 10],
@@ -183,12 +183,12 @@ const EX = {
   "Bike sprint": ["All-out on the bike.", "Bicycling_Stationary", ""],
   "Easy pedal": ["Easy spin, get your breath back.", "Bicycling_Stationary", ""],
   // recovery
-  "Forward fold to deep squat": ["Fold forward, then sink into a deep squat. Flow slowly between the two.", "", "mobMon", 3],
-  "Tactical frog": ["On all fours with the knees wide, rock the hips back and forward. Inner thighs and hips.", "", "mobMon", 15],
-  "Elevated single-leg lifts": ["Sit with one heel on a block, lift that straight leg off it. Active hamstring.", "", "mobMon", 18],
-  "Cossack to hip rotations": ["Side lunge, then turn the hip open and closed before switching.", "", "mobMon", 30],
+  "Forward fold to deep squat": ["Fold forward, then sink into a deep squat. Flow slowly between the two.", "", "mobMon", 2],
+  "Tactical frog": ["On all fours with the knees wide, rock the hips back and forward. Inner thighs and hips.", "", "mobMon", 13],
+  "Elevated single-leg lifts": ["Sit with one heel on a block, lift that straight leg off it. Active hamstring.", "", "mobMon", 17],
+  "Cossack to hip rotations": ["Side lunge, then turn the hip open and closed before switching.", "", "mobMon", 28],
   "Bird dog": ["On all fours, reach the opposite arm and leg out long, hold 2 seconds, switch. Hips level.", "", ""],
-  "Foam roll": ["Slow rolling: legs, glutes, upper back. Pause on tight spots.", "Hamstring-SMR", "mobMon", 48],
+  "Foam roll": ["Slow rolling: legs, glutes, upper back. Pause on tight spots.", "Hamstring-SMR", "mobMon", 44],
   "Seated straddle reach": ["Legs wide, sit tall, walk the hands forward. Breathe into it.", "The_Straddle", "hips6", 5],
   "90/90 hip switches": ["Sitting in 90/90, switch the knees side to side, slow.", "", "hips6", 9],
   "Cossack reach": ["Side lunge, reach toward the foot of the straight leg.", "", "hips6", 27],
@@ -288,6 +288,24 @@ const CLIPS = {
   "Explosive plate hops": [0, 3.8],
   "Lateral split squat jumps": [3.8, 10.5],
   "Bulgarian split squat jumps": [21.8, 29.8],
+  "Forward fold to deep squat": [2, 8],
+  "Deep squat knee taps": [8, 13],
+  "Tactical frog": [13, 17],
+  "Elevated single-leg lifts": [17, 22],
+  "Cossack to hip rotations": [28, 37],
+  "Foam roll": [44, 49.8],
+  "Knee-to-wall ankle rocks": [0, 6],
+  "Hip circles": [24, 32],
+  "Squat-to-stand": [37, 40],
+  "Couch stretch": [40, 49],
+  "KB halos": [9, 13],
+  "KB around the worlds": [13, 19],
+  "KB swings": [19, 24],
+  "KB squeeze press": [24, 29],
+  "Goblet squat": [6, 8],
+  "Reverse lunge": [8, 10],
+  "Push-up + mountain climbers": [10, 14],
+  "KB RDL": [14, 17],
 };
 const canVideo = (k) => !!(k && REELS[k] && (REELS[k][0] === "reel" || Object.keys(CLIPS).some((n) => EX[n] && EX[n][2] === k)));
 const VIDEO_REELS = [...new Set(Object.values(EX).map((e) => e[2]).filter(canVideo))];
@@ -336,7 +354,9 @@ async function removeReelVideo(k) {
 // add several saved reels in one go: each file is matched to its reel by the [key] in its name, else by its title
 function reelForFile(name) {
   const m = name.match(/\[([A-Za-z0-9]+)\]/); if (m && VIDEO_REELS.includes(m[1])) return m[1];
-  const low = name.toLowerCase();
+  const low = name.toLowerCase().replace(/\.[a-z0-9]+$/, "");
+  const move = Object.keys(EX).sort((a, b) => b.length - a.length).find((n) => low.includes(n.toLowerCase()));
+  if (move) return "move:" + move;
   return VIDEO_REELS.find((k) => low.includes(REELS[k][3].toLowerCase()) || low.includes(REELS[k][1].toLowerCase())) || null;
 }
 async function addManyReelVideos(files) {
@@ -751,8 +771,11 @@ const seg = (on) => ({ flex: 1, padding: "10px 0", borderRadius: 12, border: "no
 function Photo({ name, h = 200, radius = 18, label }) {
   const img = (EX[name] || [])[1];
   const reel = (EX[name] || [])[2];
-  const clip = clipFor(name);
-  const url = useReelVideo(clip && clip.k);
+  const reelClip = clipFor(name);
+  const reelUrl = useReelVideo(reelClip && reelClip.k);
+  const mine = useReelVideo(name ? "move:" + name : null);
+  const url = mine || reelUrl;
+  const clip = mine ? { start: 0, end: null } : reelClip;
   return (
     <div style={{ position: "relative", height: h, borderRadius: radius, overflow: "hidden", background: url ? "#000" : "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
       {url ? <Clip clip={clip} url={url} /> : img
@@ -760,7 +783,7 @@ function Photo({ name, h = 200, radius = 18, label }) {
         : <div style={{ textAlign: "center", padding: 16 }}>
             <div style={{ fontSize: 40, lineHeight: 1 }}>{reel ? "🎬" : "▶"}</div>
             <div style={{ fontSize: 13, color: C.sub, marginTop: 8, fontWeight: 600 }}>{reel ? (atLabel(name) ? `Shown in your saved reel at ${atLabel(name)}` : "Shown in your saved reel") : "Shown in the video link"}</div>
-            {clip && <div style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>Add the reel in Settings to play it here</div>}
+            <div style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>{reelClip ? "Add the reel in Settings to play it here" : "Add your own video below to play it here"}</div>
           </div>}
       {label && <span style={{ position: "absolute", left: 10, top: 10, background: C.ink, color: "#fff", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", borderRadius: 8, padding: "4px 8px" }}>{label}</span>}
     </div>
@@ -837,7 +860,7 @@ function AddAllButton() {
         finally { setBusy(false); }
       }} />
       <button onClick={() => ref.current && ref.current.click()} style={{ width: "100%", padding: "14px", borderRadius: 14, border: "none", background: C.ink, color: "#fff", fontWeight: 800, fontSize: 15, cursor: "pointer", fontFamily: FONT }}>{busy ? "Adding..." : "Add all at once"}</button>
-      <div style={{ fontSize: 13, color: C.sub, marginTop: 6, lineHeight: 1.45 }}>Pick every video in the Dropbox folder "Coach reel videos", then "Ready for the app". Each one finds its own reel.</div>
+      <div style={{ fontSize: 13, color: C.sub, marginTop: 6, lineHeight: 1.45 }}>Pick every video in the Dropbox folder "Coach reel videos", then "Ready for the app". Each one finds its own reel. A video named after a move (for example "Hollow hold.mp4") goes to that move.</div>
       {msg && <div style={{ fontSize: 13, color: C.rest, fontWeight: 700, marginTop: 6 }}>{msg}</div>}
     </div>
   );
@@ -868,6 +891,26 @@ function ReelVideoNote({ k }) {
       </div>;
 }
 
+// Saf's own video for one move (any clip, or one he films): plays whole, on a loop, and beats the reel clip
+function MyMoveVideo({ name }) {
+  const k = "move:" + name;
+  const url = useReelVideo(k);
+  return (
+    <div style={cardS}>
+      <div style={h2S}>YOUR OWN VIDEO</div>
+      {url
+        ? <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8, gap: 10 }}>
+            <div style={{ fontSize: 14, color: C.rest, fontWeight: 700 }}>✓ Your video plays for this move</div>
+            <button onClick={() => removeReelVideo(k)} style={{ background: "none", border: "none", color: C.sub, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: FONT }}>Remove</button>
+          </div>
+        : <>
+            <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.45, margin: "8px 0" }}>Got a short clip of this move (a saved reel, or one you filmed)? Add it and it plays here and in the workout, even with no signal. Trim it to just the move first in Photos.</div>
+            <AddVideoButton k={k} label="Add a video for this move" style={{ ...ghostBtn }} />
+          </>}
+    </div>
+  );
+}
+
 // bottom sheet showing how to do one exercise
 function HowTo({ name, detail, blockReel, onClose, zIndex = 50 }) {
   const [cue, , reel] = EX[name] || ["", "", ""];
@@ -888,6 +931,7 @@ function HowTo({ name, detail, blockReel, onClose, zIndex = 50 }) {
           <div style={h2S}>HOW TO DO IT</div>
           <div style={{ fontSize: 16, color: C.ink, lineHeight: 1.5, marginTop: 8 }}>{cue}</div>
         </div>
+        <MyMoveVideo name={name} />
         {rk && <div style={cardS}><ReelEmbed k={rk} name={name} /><ReelVideoNote k={rk} /></div>}
         <a href={youtube(name)} target="_blank" rel="noreferrer" style={{ ...ghostBtn, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}>▶ Watch a video on YouTube</a>
       </div>
