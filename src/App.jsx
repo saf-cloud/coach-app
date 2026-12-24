@@ -1,182 +1,213 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 
 // ============================================================
-//  COACH v4: strong core, athletic, mobile, cutting 10kg
-//  Built from Saf's saved Instagram training content (Dec 2026).
-//  • 5 hard days + 2 light recovery days, every day has a job
-//  • Sessions rotate weekly (3 versions each) and ramp in 3 phases
-//  • Calorie + protein targets from your numbers, weekly burn, weight trend
-//  • Daily habits, 10 physical tests, food ideas from your saves
+//  COACH v5: your structured personal trainer
+//  • Press Start: it runs the whole session, talks you through it,
+//    counts the rest and shows what's next. The only button is Pause.
+//  • Every move that came from your saved reels links to that reel.
+//  • Strong core, athletic, mobile, cutting 87kg to 77kg.
 // ============================================================
 
-const KEY = "coach-v4";
-const ACCENT = "#d4ff3f";
-const BLUE = "#7d9aff";
-const RED = "#f87171";
-const GREEN = "#4ade80";
-const AMBER = "#fbbf24";
-const MONO = "'JetBrains Mono', monospace";
-const SANS = "'Space Grotesk', system-ui, sans-serif";
+const KEY = "coach-v4"; // same storage as v4 so nothing logged is lost
 
-// --- persistence: localStorage-backed ---
-const storage = {
-  get(key) { try { const v = localStorage.getItem(key); return v == null ? null : JSON.parse(v); } catch { return null; } },
-  set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* ignore */ } },
+// ---------- look ----------
+const C = {
+  bg: "#F4F3EF", card: "#FFFFFF", ink: "#16181D", sub: "#6B6F76", faint: "#9A9DA3", line: "#E8E6E0",
+  work: "#FF5A1F", rest: "#0E9F6E", ready: "#4F46E5", recover: "#0E9F6E", amber: "#B45309", red: "#DC2626", soft: "#FFF1EB",
 };
+const FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Segoe UI', system-ui, sans-serif";
 
-// --- dates: always the phone's local timezone ---
+// ---------- storage + dates (phone's local time) ----------
+const storage = {
+  get(k) { try { const v = localStorage.getItem(k); return v == null ? null : JSON.parse(v); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* ignore */ } },
+};
 const localDate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const parseDate = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
 const daysBetween = (a, b) => Math.round((parseDate(b) - parseDate(a)) / 86400000);
 const addMonths = (s, n) => { const d = parseDate(s); d.setMonth(d.getMonth() + n); return localDate(d); };
+const addDays = (s, n) => { const d = parseDate(s); d.setDate(d.getDate() + n); return localDate(d); };
 const weekStartOf = (s) => { const d = parseDate(s); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return localDate(d); };
-const prettyDate = (s) => parseDate(s).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-const fmtTime = (s) => { const m = Math.floor(s / 60), r = s % 60; return m > 0 ? `${m}:${String(r).padStart(2, "0")}` : `${r}s`; };
+const prettyDate = (s) => parseDate(s).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+const shortDate = (s) => parseDate(s).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+const clock = (s) => { s = Math.max(0, Math.ceil(s)); const m = Math.floor(s / 60), r = s % 60; return `${m}:${String(r).padStart(2, "0")}`; };
 const fmtN = (x) => Math.round(x).toLocaleString();
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ============================================================
-//  EXERCISE LIBRARY: [form cue, image folder (free-exercise-db) or ""]
+//  YOUR SAVED REELS (the support videos)
+// ============================================================
+const REELS = {
+  plyo10: ["reel", "DeclWEUS3yh", "dimitrivalentin__", "10 plyometric drills"],
+  twitchy: ["reel", "DfGhbNTqE2A", "dimitrivalentin__", "How to get twitchy"],
+  hipsD: ["reel", "De2GbKxK2wM", "dimitrivalentin__", "5 exercises for stronger hips"],
+  hipsS: ["reel", "DfJ1NddgA8H", "saberbefit", "5-minute hip routine"],
+  hipAnkle: ["reel", "Da5kVx2hLXS", "letros.fit", "Hip and ankle routine"],
+  hips6: ["reel", "DgaPRA_uOsf", "x_tarasov", "6 moves that keep the hips open"],
+  ballCore: ["reel", "De5WPHtxZfn", "paul.melcer", "Gym ball core"],
+  kbCore: ["reel", "DhBoDzuT0mc", "_fit_flex", "4 kettlebell core moves"],
+  compress: ["reel", "DgJHokZNXm1", "siimaooo", "Gymnast-style core"],
+  explosive: ["reel", "DhE7nyDygSM", "ballwit_nana", "Explosive exercises"],
+  medball: ["reel", "DhEjwSmK987", "mattpetrillofitness", "Med-ball throws"],
+  plyoEase: ["reel", "DhEFGHmx12_", "elimak__", "Making plyos look effortless"],
+  athlete5: ["p", "DgN9BFyEZpG", "elimak__", "5 exercises for athletes"],
+  plyoStart: ["reel", "DduCxDqom66", "leepfit", "New to plyometrics"],
+  kb250: ["reel", "DbbWGz9TicX", "antwanrarcus", "250 reps, 1 kettlebell"],
+  kb20: ["reel", "DcRq55PxstW", "mhdroshan_", "20-minute kettlebell circuit"],
+  chair: ["reel", "DczG0HMgDhW", "szeszefertitta", "Captain's chair abs"],
+  hang: ["reel", "DczKJNXshjj", "hybridhawker", "Daily dead hang"],
+  back: ["reel", "DfGNqGioiI2", "alexanderstretches", "Lower back reset"],
+  mobMon: ["reel", "DesgNLmuAZJ", "maliah.utley", "Mobility Monday"],
+  daily30: ["reel", "DctiLYaPki5", "lukamoves_", "30 reps daily"],
+  pushups: ["reel", "De1eQYAPNY_", "coach.bluee", "Push-up variations"],
+  strongCore: ["reel", "Db43eoTOBhf", "bossyourgame", "Strong core, 2 sets daily"],
+  tests: ["p", "DcW3nyxE7cP", "danielridgley", "10 physical tests"],
+};
+const reelUrl = (k) => `https://www.instagram.com/${REELS[k][0]}/${REELS[k][1]}/`;
+const youtube = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercise how to`)}`;
+
+// ============================================================
+//  EXERCISES: [how to do it, photo (free-exercise-db) or "", reel key or ""]
 // ============================================================
 const EXDB = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
 const EX = {
   // warm-up + mobility
-  "Skip rope": ["Light bounce on the balls of the feet, elbows in, turn the rope from the wrists.", "Rope_Jumping"],
-  "Cossack shift": ["Wide stance, shift side to side into a deep side lunge, other leg straight, toes up.", ""],
-  "Single-leg hip flexor rockback": ["Hands down, one knee forward, rock back and forth to open the front of the hip.", "Kneeling_Hip_Flexor"],
-  "World's greatest stretch": ["Lunge, elbow to the instep, then rotate and reach the same arm to the sky.", "Worlds_Greatest_Stretch"],
-  "90/90 hip switch with leg extension": ["Sit in 90/90, switch knees side to side, then extend the back leg out long.", ""],
-  "90/90 hip reach": ["In 90/90, sit tall and reach forward over the front shin. Keep the chest proud.", ""],
-  "Couch stretch": ["Back knee against a wall or bench, squeeze the glute, stay tall. Opens the hip flexor.", "Intermediate_Hip_Flexor_and_Quad_Stretch"],
-  "90/90 hip rotations": ["Rotate both knees side to side without using your hands. Slow and controlled.", ""],
-  "Hip CARs": ["On all fours or standing, draw the biggest slow circle you can with the knee. Rest of the body still.", ""],
-  "Squat-to-stand": ["Hold your toes, sink into a deep squat, then straighten the legs keeping hold. Repeat.", ""],
-  "Knee-to-wall ankle rocks": ["Foot a few inches from a wall, drive the knee to the wall, heel down.", ""],
-  "Figure 4": ["Lying, ankle over the opposite knee, pull the leg in. Then lift and lower with control.", ""],
-  "Hurdler stretch": ["One leg straight, the other folded back. Fold forward over the straight leg, flat back.", ""],
-  "Deep squat knee taps": ["In a deep squat, shift and tap one knee toward the floor, then the other. Heels down.", ""],
-  "Inchworm": ["Fold, walk the hands out to a plank, walk the feet in. Keep the legs as straight as you can.", "Inchworm"],
-  // plyometrics
-  "Pogo hops": ["Small, fast bounces off the balls of the feet, stiff ankles, minimal knee bend.", ""],
-  "Squat jump": ["Quarter squat, jump tall, land soft and quiet, hold the landing 2 seconds.", "Freehand_Jump_Squat"],
-  "Box jump": ["Swing the arms, jump up, land soft in a quarter squat. Always step down.", "Front_Box_Jump"],
-  "Broad jump": ["Load the hips, swing the arms, jump forward as far as you can, stick it.", "Standing_Long_Jump"],
-  "Explosive plate hops": ["Fast hops over a plate, two feet, quick off the ground. Stay tall.", "Hurdle_Hops"],
-  "Seated box jump": ["Sit on a box, feet planted, explode up and forward onto the next box or the floor, stick it.", ""],
-  "Split squat jumps": ["From a lunge, jump and switch legs in the air, land soft. Stay tall.", "Split_Jump"],
-  "Lateral line hops": ["Two-footed hops side to side over a line. Quick and light.", "Lateral_Cone_Hops"],
-  "Tuck jumps": ["Jump straight up, knees to chest, land quiet, go again.", "Knee_Tuck_Jump"],
-  "Repeated broad jumps": ["Three broad jumps back to back. Land, rebound, go.", "Standing_Long_Jump"],
-  "Step-up jumps": ["Foot on a box, drive up hard and jump off the top foot, land on the box, step down.", "Step-up_with_Knee_Raise"],
-  "Skater bounds": ["Leap sideways off one leg, land on the other and hold 1 second.", "Lateral_Bound"],
-  "Lateral split squat jumps": ["Side-on lunge, jump and switch sides, land soft and balanced.", "Split_Jump"],
-  "Single-leg hops": ["Hop forward on one leg, land soft on the same leg, knee over the toes.", "Single-Leg_Hop_Progression"],
-  "Side-to-side box shuffle": ["One foot on a low box, shuffle across it side to side, fast feet.", "Side_to_Side_Box_Shuffle"],
-  "Bulgarian split squat jumps": ["Rear foot on a bench, drop into the split squat and jump up off the front leg.", "Split_Jump"],
-  "Hurdle hops": ["Two-footed hops over low hurdles. As little time on the ground as possible.", "Hurdle_Hops"],
-  "Explosive press-ups": ["Lower under control, push so hard the hands leave the floor. Land soft.", "Plyo_Push-up"],
-  "Med-ball chest pass": ["Chest pass the ball hard into a wall, catch, repeat. Fast hands.", "Medicine_Ball_Chest_Pass"],
-  "Med-ball overhead slam": ["Reach tall, slam the ball into the floor with everything. Hinge, pick up, repeat.", "Overhead_Slam"],
-  "Med-ball scoop toss": ["Side-on, scoop from the hip and throw hard into the wall. Power from the hips.", "Medicine_Ball_Scoop_Throw"],
-  "Med-ball rotational throw": ["Side-on to a wall, turn from the hips and throw. Catch and repeat.", "Medicine_Ball_Scoop_Throw"],
+  "Skip rope": ["Light bounce on the balls of the feet, elbows in, turn the rope from the wrists.", "Rope_Jumping", ""],
+  "Cossack shift": ["Wide stance. Shift side to side into a deep side lunge, the other leg straight, toes up.", "", "hipsS"],
+  "Single-leg hip flexor rockback": ["Hands down, one knee forward. Rock back and forth to open the front of the hip.", "Kneeling_Hip_Flexor", "hipsS"],
+  "World's greatest stretch": ["Big lunge, elbow down to the inside of the front foot, then rotate and reach that arm to the sky.", "Worlds_Greatest_Stretch", "hipsS"],
+  "90/90 hip switch with leg extension": ["Sit with both knees bent at 90 degrees. Switch the knees side to side, then kick the back leg out long.", "", "hipsS"],
+  "90/90 hip reach": ["Sit in the 90/90 position, tall chest, and reach forward over the front shin.", "", "hipsS"],
+  "Couch stretch": ["Back knee against a wall or bench, squeeze the glute, stay tall. Opens the front of the hip.", "Intermediate_Hip_Flexor_and_Quad_Stretch", "hipAnkle"],
+  "90/90 hip rotations": ["Sitting, rotate both knees side to side without using your hands. Slow.", "", "hipAnkle"],
+  "Hip circles": ["On all fours, draw the biggest slow circle you can with one knee. Rest of the body still.", "Hip_Circles_prone", "hipAnkle"],
+  "Squat-to-stand": ["Hold your toes, sink into a deep squat, then straighten the legs keeping hold. Repeat.", "Standing_Toe_Touches", "hipAnkle"],
+  "Knee-to-wall ankle rocks": ["Foot a few inches from a wall, drive the knee to the wall, heel stays down.", "Calf_Stretch_Hands_Against_Wall", "hipAnkle"],
+  "Figure 4": ["Lying, ankle over the opposite knee. Pull the legs in to stretch the glute.", "Ankle_On_The_Knee", "hipsD"],
+  "Hurdler stretch": ["Sit, one leg straight, the other folded. Fold forward over the straight leg with a flat back.", "Seated_Floor_Hamstring_Stretch", "hipsD"],
+  "Deep squat knee taps": ["In a deep squat, tap one knee toward the floor, then the other. Heels down.", "", "mobMon"],
+  "Inchworm": ["Fold, walk the hands out to a plank, walk the feet in. Legs as straight as you can.", "Inchworm", ""],
+  // jumps (plyometrics = short, explosive jumps)
+  "Pogo hops": ["Small fast bounces on the balls of the feet, like a pogo stick. Stiff ankles, hardly bend the knees.", "", "plyoStart"],
+  "Squat jump": ["Quarter squat, jump as tall as you can, land soft and quiet, hold the landing 2 seconds.", "Freehand_Jump_Squat", ""],
+  "Box jump": ["Swing the arms, jump up onto the box, land soft in a quarter squat. Always step down.", "Front_Box_Jump", "plyo10"],
+  "Broad jump": ["Load the hips, swing the arms, jump forward as far as you can and stick the landing.", "Standing_Long_Jump", ""],
+  "Explosive plate hops": ["Fast two-footed hops over a weight plate. Off the ground as quickly as you can.", "Hurdle_Hops", "athlete5"],
+  "Seated box jump": ["Sit on a box, feet planted, explode up and forward and stick the landing.", "Dumbbell_Seated_Box_Jump", "plyo10"],
+  "Split squat jumps": ["From a lunge, jump and switch legs in the air. Land soft, stay tall.", "Split_Jump", ""],
+  "Lateral line hops": ["Two-footed hops side to side over a line. Quick and light.", "Lateral_Cone_Hops", "plyoStart"],
+  "Tuck jumps": ["Jump straight up, knees to the chest, land quiet, go again.", "Knee_Tuck_Jump", ""],
+  "Repeated broad jumps": ["Three broad jumps back to back. Land, rebound, go.", "Standing_Long_Jump", ""],
+  "Step-up jumps": ["One foot on a box, drive up hard and jump off it, land back on the box, step down.", "Step-up_with_Knee_Raise", "plyoEase"],
+  "Skater bounds": ["Leap sideways off one leg like a speed skater, land on the other and hold 1 second.", "Lateral_Bound", "plyoEase"],
+  "Lateral split squat jumps": ["Side-on lunge, jump and switch sides, land soft and balanced.", "Split_Jump", "athlete5"],
+  "Single-leg hops": ["Hop forward on one leg, land soft on the same leg, knee over the toes.", "Single-Leg_Hop_Progression", "plyoStart"],
+  "Side-to-side box shuffle": ["One foot on a low box, shuffle across it side to side with fast feet.", "Side_to_Side_Box_Shuffle", ""],
+  "Bulgarian split squat jumps": ["Back foot on a bench, drop into the split squat and jump up off the front leg.", "Split_Jump", "athlete5"],
+  "Hurdle hops": ["Two-footed hops over low hurdles. As little time on the ground as possible.", "Hurdle_Hops", ""],
+  "Explosive press-ups": ["Lower under control, push so hard the hands leave the floor. Land soft.", "Plyo_Push-up", "pushups"],
+  "Med-ball chest pass": ["Throw the ball hard from your chest into a wall, catch, repeat. Fast hands.", "Medicine_Ball_Chest_Pass", ""],
+  "Med-ball overhead slam": ["Reach tall, slam the ball into the floor with everything. Pick up, repeat.", "Overhead_Slam", ""],
+  "Med-ball scoop toss": ["Side-on to a wall, scoop from the hip and throw hard. Power from the hips.", "Medicine_Ball_Scoop_Throw", "medball"],
+  "Med-ball rotational throw": ["Side-on to a wall, turn from the hips and throw. Catch and repeat.", "Medicine_Ball_Scoop_Throw", "medball"],
   // strength
-  "Goblet squat": ["Bell tight to the chest, elbows inside the knees, sit deep, chest tall.", "Goblet_Squat"],
-  "Single-leg RDL": ["Flat back, hinge at the hip, free leg reaches back. Feel the hamstring.", "Stiff-Legged_Barbell_Deadlift"],
-  "Bulgarian split squat": ["Rear foot up, drop straight down, torso tall, drive through the front heel.", "One_Leg_Barbell_Squat"],
-  "KB sumo deadlift": ["Wide stance, bell between the feet, flat back, drive the floor away.", ""],
-  "Reverse lunge and press": ["Step back into a lunge, press the bell overhead at the bottom, stand up.", "Dumbbell_Rear_Lunge"],
-  "Cossack squat": ["Wide stance, sit deep into one leg, other leg straight with toes up.", ""],
-  "Explosive box squat": ["Goblet hold, sit back onto a box, pause, then drive up as fast as you can.", "Goblet_Squat"],
-  "Step-up with knee drive": ["Step up onto a box and drive the other knee high. Control the step down.", "Step-up_with_Knee_Raise"],
-  "Copenhagen plank": ["Side plank with the top leg on a bench. Lift the hips and hold. Builds adductors.", "Side_Bridge"],
-  "Pull-ups": ["Overhand, dead hang start, chin over the bar, no swing.", "Pullups"],
-  "Chin-ups": ["Underhand, shoulder width, chest to the bar, lower slow.", "Chin-Up"],
-  "Dips": ["Slight forward lean, lower to about 90 degrees, press up. Shoulders down.", "Dips_-_Triceps_Version"],
-  "KB push press": ["Rack the bell, small dip of the knees, drive it overhead. Lock out.", "One-Arm_Kettlebell_Push_Press"],
-  "Renegade row": ["Plank on two bells, row one to the hip without the hips twisting.", "Alternating_Renegade_Row"],
-  "Pike push-ups": ["Hips high, lower the head between the hands. Shoulder strength.", "Handstand_Push-Ups"],
-  "Tempo push-ups": ["3 seconds down, chest to the floor, push up fast. Body one line.", "Pushups"],
-  "KB clean and press": ["Clean the bell to the rack, then press overhead. Reset each rep.", "One-Arm_Kettlebell_Clean_and_Jerk"],
-  "Dead hang": ["Hang from the bar, shoulders slightly engaged, breathe. Grip, spine and shoulders.", ""],
-  "Lateral lunge": ["Goblet hold, big step to the side, sit into the hip, push back to the middle.", ""],
-  "KB windmill": ["Bell locked out overhead, eyes on it, hinge sideways reaching the other hand down.", "Kettlebell_Windmill"],
-  "Pallof press": ["Band or cable side-on at chest height. Press out, hold 2s, don't let it twist you.", "Pallof_Press"],
-  "KB around the worlds": ["Pass the bell around your waist hand to hand. Hips still, core tight.", "Around_The_Worlds"],
-  "Turkish get-up": ["Bell locked out above you, stand up step by step, then reverse it. Slow.", "Kettlebell_Turkish_Get-Up_Lunge_style"],
-  "Lateral med-ball swings": ["Swing the ball side to side from hip to hip. Rotation from the core.", "Medicine_Ball_Full_Twist"],
-  // kettlebell engine
-  "KB swings": ["Hinge, snap the hips, float the bell to chest height. Arms are just hooks.", "One-Arm_Kettlebell_Swings"],
-  "KB halos": ["Circle the bell around your head, close to the skull. Ribs down.", ""],
-  "KB squeeze press": ["Squeeze the bell between the palms at the chest and press out. Chest on.", ""],
-  "Reverse lunge": ["Step back, back knee toward the floor, drive through the front heel.", "Dumbbell_Rear_Lunge"],
-  "Push-up + mountain climbers": ["One push-up, then 4 fast mountain climbers. Repeat.", "Mountain_Climbers"],
-  "KB RDL": ["Bell in both hands, soft knees, hinge back, flat back, stand tall.", "Stiff-Legged_Barbell_Deadlift"],
-  "Farmer's carry": ["Heavy bell in each hand, walk tall, no leaning. Grip and core.", "Farmers_Walk"],
+  "Goblet squat": ["Hold the kettlebell at your chest, elbows inside the knees, sit deep, chest tall.", "Goblet_Squat", "kb20"],
+  "Single-leg RDL": ["Balance on one leg, flat back, tip forward from the hip while the free leg reaches back. Feel the hamstring.", "Stiff-Legged_Barbell_Deadlift", ""],
+  "Bulgarian split squat": ["Back foot up on a bench, drop straight down, torso tall, drive up through the front heel.", "One_Leg_Barbell_Squat", ""],
+  "KB sumo deadlift": ["Wide stance, kettlebell between the feet, flat back, stand up tall.", "Sumo_Deadlift", "kb250"],
+  "Reverse lunge and press": ["Step back into a lunge, press the kettlebell overhead at the bottom, stand up.", "Dumbbell_Rear_Lunge", "explosive"],
+  "Cossack squat": ["Wide stance, sit deep into one leg, the other leg straight with toes up.", "", "hipsD"],
+  "Explosive box squat": ["Hold a weight at the chest, sit back onto a box, pause, then drive up as fast as you can.", "Goblet_Squat", "explosive"],
+  "Step-up with knee drive": ["Step up onto a box and drive the other knee high. Control the step down.", "Step-up_with_Knee_Raise", ""],
+  "Copenhagen plank": ["Side plank with the top leg resting on a bench. Lift the hips and hold. Works the inner thigh.", "Side_Bridge", ""],
+  "Pull-ups": ["Palms away, start from a dead hang, chin over the bar, no swinging.", "Pullups", ""],
+  "Chin-ups": ["Palms facing you, shoulder width, chest to the bar, lower slowly.", "Chin-Up", ""],
+  "Dips": ["Slight forward lean, lower to about 90 degrees at the elbow, press up. Shoulders down.", "Dips_-_Triceps_Version", ""],
+  "KB push press": ["Kettlebell at the shoulder, small dip of the knees, drive it overhead and lock out.", "One-Arm_Kettlebell_Push_Press", ""],
+  "Renegade row": ["Plank on two kettlebells, row one to the hip without the hips twisting.", "Alternating_Renegade_Row", ""],
+  "Pike push-ups": ["Hips high in an upside-down V, lower the head between the hands. Shoulder strength.", "Handstand_Push-Ups", ""],
+  "Tempo push-ups": ["3 seconds down, chest to the floor, push up fast. Body in one line.", "Pushups", "pushups"],
+  "KB clean and press": ["Swing the kettlebell up to the shoulder, then press it overhead. Reset each rep.", "One-Arm_Kettlebell_Clean_and_Jerk", ""],
+  "Dead hang": ["Hang from the bar, shoulders slightly engaged, breathe. Grip, spine and shoulders.", "", "hang"],
+  "Lateral lunge": ["Hold a weight at the chest, big step to the side, sit into that hip, push back to the middle.", "", "hipsD"],
+  "KB windmill": ["Kettlebell locked out overhead, eyes on it, tip sideways reaching the other hand down to the floor.", "Kettlebell_Windmill", ""],
+  "Pallof press": ["Band or cable side-on at chest height. Press it straight out, hold 2 seconds, don't let it twist you.", "Pallof_Press", ""],
+  "KB around the worlds": ["Pass the kettlebell around your waist hand to hand. Hips still, core tight.", "", "kb250"],
+  "Turkish get-up": ["Lying with the kettlebell locked out above you, stand up step by step, then reverse it. Slow.", "Kettlebell_Turkish_Get-Up_Lunge_style", ""],
+  "Lateral med-ball swings": ["Swing the ball side to side from hip to hip. Rotation from the core.", "Medicine_Ball_Full_Twist", "explosive"],
+  // kettlebell cardio
+  "KB swings": ["Hinge at the hips, snap them forward, float the kettlebell to chest height. Arms are just hooks.", "One-Arm_Kettlebell_Swings", "kb250"],
+  "KB halos": ["Circle the kettlebell around your head, close to the skull. Ribs down.", "", "kb250"],
+  "KB squeeze press": ["Squeeze the kettlebell between your palms at the chest and press it straight out.", "", "kb250"],
+  "Reverse lunge": ["Step back, back knee toward the floor, drive up through the front heel.", "Dumbbell_Rear_Lunge", "kb20"],
+  "Push-up + mountain climbers": ["One push-up, then 4 fast mountain climbers. Repeat.", "Mountain_Climbers", "kb20"],
+  "KB RDL": ["Kettlebell in both hands, soft knees, push the hips back with a flat back, stand tall.", "Stiff-Legged_Barbell_Deadlift", "kb20"],
+  "Farmer's carry": ["Heavy weight in each hand, walk tall, no leaning. Grip and core.", "Farmers_Walk", ""],
   // running
-  "A-skips": ["Skip with a high knee drive, fast foot strike under the hip. Punchy arms.", "Fast_Skipping"],
-  "High knees": ["Fast, high knees over 20m. Stay on the balls of the feet.", ""],
-  "Carioca": ["Sideways run crossing the feet in front and behind. Hips loose.", "Carioca_Quick_Step"],
-  "Sprint": ["Fast but relaxed. Drive the arms, tall posture.", "Wind_Sprints"],
-  "Walk back": ["Walk and get your breath back.", ""],
-  "1km run": ["Even pace, no walking. Learn what 6:00 per km feels like.", "Running_Treadmill"],
-  "Strides": ["Build smoothly to fast over 100m, then walk back.", "Wind_Sprints"],
-  "Easy jog": ["Chatty pace. Shake the legs out.", "Jogging_Treadmill"],
+  "A-skips": ["Skip with a high knee drive and a fast foot strike under the hip. Punchy arms.", "Fast_Skipping", "twitchy"],
+  "High knees": ["Run on the spot or over 20m bringing the knees up high. Stay on the balls of the feet.", "", ""],
+  "Carioca": ["Run sideways crossing the feet in front and behind. Loose hips.", "Carioca_Quick_Step", ""],
+  "Sprint": ["Fast but relaxed. Drive the arms, tall posture.", "Wind_Sprints", ""],
+  "Walk back": ["Walk and get your breath back.", "Walking_Treadmill", ""],
+  "1km run": ["Even pace, no walking. Learn what 6 minutes per km feels like.", "Running_Treadmill", ""],
+  "Strides": ["Build smoothly up to fast over 100m, then walk back.", "Wind_Sprints", ""],
+  "Easy jog": ["Chatty pace. Shake the legs out.", "Jogging_Treadmill", ""],
   // core
-  "Front plank": ["Straight line head to heel. Plate on the back. Brace hard, don't sag.", "Plank"],
-  "Side plank": ["Stack shoulders and hips, lift high, weight on the top hip.", "Side_Bridge"],
-  "Dead bug": ["Lower opposite arm and leg slowly, lower back glued to the floor.", "Dead_Bug"],
-  "Hanging knee raise": ["No swing. Pull the knees to the chest with the abs, lower slow. Captain's chair or bar.", "Hanging_Leg_Raise"],
-  "Stability ball pikes": ["Feet on the ball, pike the hips up high, roll back to a plank.", ""],
-  "Body saw": ["Forearms on the ball, rock forward and back from the shoulders. Body rigid.", ""],
-  "Stir the pot": ["Forearms on the ball, draw small circles each way. Hips still.", ""],
-  "Ball plank knee raises": ["Feet on the ball in a plank, pull one knee to the chest at a time.", ""],
-  "Dead bug ball pass": ["Pass the ball from hands to knees and back while lowering the opposite limbs.", "Dead_Bug"],
-  "KB rotational plank": ["High plank by a bell, rotate and press it to the sky, back down, switch.", ""],
-  "KB around-the-world plank": ["High plank, drag the bell in a circle under and around you. Hips still.", ""],
-  "KB plank drag": ["High plank, reach under and drag the bell across. Don't let the hips rock.", ""],
-  "Seated compression leg lifts": ["Sit tall, legs straight, hands by the hips. Lift both heels and hold briefly.", ""],
-  "V-sit hold": ["Balance on the sit bones, legs and chest up in a V. Long spine.", ""],
-  "Hanging knee raise around the worlds": ["Hanging, bring the knees up in a circle side to side. Captain's chair or bar.", "Hanging_Leg_Raise"],
-  "Hollow hold": ["Lower back flat to the floor, arms and legs long and off the floor.", "Flutter_Kicks"],
-  "Bear plank hold": ["On hands and toes, knees an inch off the floor, back flat. Breathe.", ""],
+  "Front plank": ["Forearms down, straight line head to heel, weight plate on your back. Brace hard, don't sag.", "Plank", ""],
+  "Side plank": ["On one forearm, stack shoulders and hips, lift high, weight resting on the top hip.", "Side_Bridge", ""],
+  "Dead bug": ["On your back, arms up, knees bent. Lower the opposite arm and leg slowly, lower back glued to the floor.", "Dead_Bug", ""],
+  "Hanging knee raise": ["Hang from a bar or captain's chair. No swing: pull the knees to the chest with the abs, lower slowly.", "Hanging_Leg_Raise", "chair"],
+  "Stability ball pikes": ["Feet on the gym ball in a plank, lift the hips high into a V, roll back to the plank.", "", "ballCore"],
+  "Body saw": ["Forearms on the gym ball in a plank, rock forward and back from the shoulders. Body rigid.", "", "ballCore"],
+  "Stir the pot": ["Forearms on the gym ball in a plank, draw small circles each way. Hips still.", "", "ballCore"],
+  "Ball plank knee raises": ["Feet on the gym ball in a plank, pull one knee to the chest at a time.", "Exercise_Ball_Pull-In", "ballCore"],
+  "Dead bug ball pass": ["Dead bug, passing the gym ball from your hands to your knees and back.", "Dead_Bug", "ballCore"],
+  "KB rotational plank": ["High plank next to a kettlebell, rotate and press it to the sky, back down, switch.", "", "kbCore"],
+  "KB around-the-world plank": ["High plank, drag the kettlebell in a circle under and around you. Hips still.", "", "kbCore"],
+  "KB plank drag": ["High plank, reach under and drag the kettlebell across to the other side. Hips don't rock.", "", "kbCore"],
+  "Seated compression leg lifts": ["Sit tall, legs straight, hands by the hips. Lift both heels off the floor and hold briefly.", "", "compress"],
+  "V-sit hold": ["Balance on your bum with the legs and chest up in a V shape. Long spine.", "", "compress"],
+  "Hanging knee raise around the worlds": ["Hanging, bring the knees up and round in a circle side to side.", "Hanging_Leg_Raise", "chair"],
+  "Hollow hold": ["On your back, lower back pressed flat, arms and legs long and just off the floor.", "Flutter_Kicks", "compress"],
+  "Bear plank hold": ["On hands and toes, knees an inch off the floor, back flat. Breathe.", "", "strongCore"],
   // finishers
-  "Row 500m": ["Legs, then back, then arms. Hard but hold your split.", "Rowing_Stationary"],
-  "Med-ball slams": ["Big slams, full effort for the work window.", "Overhead_Slam"],
-  "Bike sprints": ["All-out for the sprint, easy pedal for the rest.", "Bicycling_Stationary"],
+  "Row 500m": ["Legs, then back, then arms. Hard but steady.", "Rowing_Stationary", ""],
+  "Med-ball slams": ["Big slams, full effort for the work window.", "Overhead_Slam", ""],
+  "Bike sprint": ["All-out on the bike.", "Bicycling_Stationary", ""],
+  "Easy pedal": ["Easy spin, get your breath back.", "Bicycling_Stationary", ""],
   // recovery
-  "Walk": ["Brisk but chatty. Can be split through the day.", "Trail_Running_Walking"],
-  "Forward fold to deep squat": ["Fold, then sink into a deep squat. Flow between them slowly.", ""],
-  "Tactical frog": ["Knees wide on all fours, rock the hips back and forward. Inner thighs and hips.", ""],
-  "Elevated single-leg lifts": ["Seated, heel on a block, lift the straight leg off it. Active hamstring.", ""],
-  "Cossack to hip rotations": ["Side lunge, then rotate the hip open and closed before switching.", ""],
-  "Bird dog": ["On all fours, reach the opposite arm and leg long, hold 2s, switch. Hips level.", ""],
-  "Foam roll": ["Slow rolling: legs, glutes, upper back. Pause on tight spots.", "Hamstring-SMR"],
-  "Seated straddle reach": ["Legs wide, sit tall, walk the hands forward. Breathe into it.", ""],
-  "90/90 hip switches": ["Switch knees side to side in the 90/90 position, slow.", ""],
-  "Cossack reach": ["Side lunge, reach toward the straight leg's foot.", ""],
-  "Frog hold": ["Deep wide squat, hands on the floor, elbows pushing the knees out.", ""],
-  "Standing knee raise hold": ["Stand tall, lift one knee high and hold. Balance and hip flexors.", ""],
-  "Leg swings": ["Hold a wall, swing the leg front to back, then side to side.", ""],
-  "Roller squeeze leg lifts": ["Lying, squeeze the roller between the knees, lift the legs slowly.", ""],
-  "Roller squeeze rock backs": ["Squeeze the roller between the knees, rock the knees toward the chest.", ""],
-  "Scorpion cross-overs": ["Face down, swing one heel across toward the opposite hand. Slow.", ""],
-  "Bear hover rock backs": ["Bear hold, rock the hips back toward the heels and forward.", ""],
-  "Hindu push-ups": ["Downward dog, swoop the chest through to an upward dog, push back.", ""],
+  "Forward fold to deep squat": ["Fold forward, then sink into a deep squat. Flow slowly between the two.", "Standing_Toe_Touches", "mobMon"],
+  "Tactical frog": ["On all fours with the knees wide, rock the hips back and forward. Inner thighs and hips.", "", "mobMon"],
+  "Elevated single-leg lifts": ["Sit with one heel on a block, lift that straight leg off it. Active hamstring.", "", "mobMon"],
+  "Cossack to hip rotations": ["Side lunge, then turn the hip open and closed before switching.", "", "mobMon"],
+  "Bird dog": ["On all fours, reach the opposite arm and leg out long, hold 2 seconds, switch. Hips level.", "", ""],
+  "Foam roll": ["Slow rolling: legs, glutes, upper back. Pause on tight spots.", "Hamstring-SMR", "mobMon"],
+  "Seated straddle reach": ["Legs wide, sit tall, walk the hands forward. Breathe into it.", "The_Straddle", "hips6"],
+  "90/90 hip switches": ["Sitting in 90/90, switch the knees side to side, slow.", "", "hips6"],
+  "Cossack reach": ["Side lunge, reach toward the foot of the straight leg.", "", "hips6"],
+  "Frog hold": ["Deep wide squat, hands on the floor, elbows pushing the knees out.", "", "hips6"],
+  "Standing knee raise hold": ["Stand tall, lift one knee high and hold. Balance and hip flexors.", "", "hips6"],
+  "Leg swings": ["Hold a wall, swing one leg front to back, then side to side.", "", "hips6"],
+  "Roller squeeze leg lifts": ["Lying, squeeze a foam roller between the knees, lift the legs slowly.", "", "back"],
+  "Roller squeeze rock backs": ["Squeeze the roller between the knees, rock the knees toward the chest.", "", "back"],
+  "Scorpion cross-overs": ["Face down, swing one heel across toward the opposite hand. Slow.", "", "back"],
+  "Bear hover rock backs": ["Bear hold, rock the hips back toward the heels and forward again.", "", "back"],
+  "Hindu push-ups": ["From an upside-down V, swoop the chest down and through, then push back.", "", "daily30"],
 };
 
 // ============================================================
 //  PROGRAMME
 // ============================================================
+// T = timed, R = reps (one go, used in circuits), S = sets of reps. opts.work = seconds per set.
 const T = (label, seconds, detail, rest) => ({ label, type: "time", seconds, detail, rest });
-const R = (label, detail, rest) => ({ label, type: "reps", detail, rest });
-const S = (label, detail, rest) => ({ label, type: "sets", detail, rest });
-const M = (label, detail, rest) => ({ label, type: "manual", detail, rest });
+const R = (label, detail, rest, opts = {}) => ({ label, type: "reps", detail, rest, ...opts });
+const S = (label, detail, rest, opts = {}) => ({ label, type: "sets", detail, rest, ...opts });
 const PR = "60-90s, till fresh";
 const PLYO_NOTE = "Fresh legs, full rest. Soft, quiet landings. Stop the set the moment height or form drops.";
 
 const PHASES = { 1: "Foundation", 2: "Build", 3: "Peak" };
 const phaseOf = (week) => (week <= 4 ? 1 : week <= 10 ? 2 : 3);
-// Foundation phase swaps the most reactive plyos for their simpler version
 const FOUNDATION_SUB = {
   "Repeated broad jumps": ["Broad jump", (s) => `${s} x 4 · stick it`],
   "Tuck jumps": ["Squat jump", (s) => `${s} x 5 · stick it`],
@@ -186,153 +217,153 @@ const FOUNDATION_SUB = {
 };
 
 const PRIMERS = [
-  { name: "Hip primer: 5 moves", note: "From your saves: move like you're 10 years younger.", items: [
-    T("Cossack shift", 40, "40s"), T("Single-leg hip flexor rockback", 40, "40s, switch half way"), T("World's greatest stretch", 40, "40s, alternate sides"),
+  { name: "Warm-up: hips", tag: "Warm-up", reel: "hipsS", note: "From your saves: move like you're 10 years younger.", items: [
+    T("Cossack shift", 40, "40s"), T("Single-leg hip flexor rockback", 40, "40s, switch sides half way"), T("World's greatest stretch", 40, "40s, alternate sides"),
     T("90/90 hip switch with leg extension", 40, "40s"), T("90/90 hip reach", 40, "40s") ] },
-  { name: "Hip + ankle primer", note: "From your saves: the full hip and ankle routine.", items: [
-    T("Couch stretch", 40, "40s, switch half way"), T("90/90 hip rotations", 40, "40s"), T("Hip CARs", 40, "40s, switch half way"),
-    T("Squat-to-stand", 40, "40s"), T("Knee-to-wall ankle rocks", 40, "40s, switch half way") ] },
-  { name: "Strong-hips primer", note: "From your saves: mobility you can control, not just stretch.", items: [
-    T("Figure 4", 40, "40s, switch half way"), T("Hurdler stretch", 40, "40s, switch half way"), T("Cossack shift", 40, "40s"),
+  { name: "Warm-up: hips and ankles", tag: "Warm-up", reel: "hipAnkle", note: "From your saves: the full hip and ankle routine.", items: [
+    T("Couch stretch", 40, "40s, switch sides half way"), T("90/90 hip rotations", 40, "40s"), T("Hip circles", 40, "40s, switch sides half way"),
+    T("Squat-to-stand", 40, "40s"), T("Knee-to-wall ankle rocks", 40, "40s, switch sides half way") ] },
+  { name: "Warm-up: strong hips", tag: "Warm-up", reel: "hipsD", note: "From your saves: mobility you can control, not just stretch.", items: [
+    T("Figure 4", 40, "40s, switch sides half way"), T("Hurdler stretch", 40, "40s, switch sides half way"), T("Cossack shift", 40, "40s"),
     T("Deep squat knee taps", 40, "40s"), T("Inchworm", 40, "40s") ] },
 ];
 
 const CORES = {
-  X: (r, L) => ({ name: `Core: loaded holds · ${r} rounds`, note: "30s between moves, 1 min between rounds. Brace hard.", est: 10, rounds: r, items: [
-    T("Front plank", L ? 40 : 50, L ? "12kg on back" : "20kg on back", "30s"),
-    T("Side plank", 30, L ? "6kg · each side" : "10-12kg · each side", "30s"),
-    M("Farmer's carry", "heavy · 40m", "30s"), R("Dead bug", "8 each side", "30s"), R("Hanging knee raise", "10-12 reps", "30s") ] }),
-  Y: (r) => ({ name: `Core: gym ball · ${r} rounds`, note: "From your saves: rock solid abs from one ball. Control over speed.", est: 10, rounds: r, items: [
+  X: (r, L) => ({ name: "Core: weighted holds", tag: "Core", cat: "core", rounds: r, roundRest: 60, note: "Brace hard. The weight goes on your back for the front plank and on the top hip for the side plank.", items: [
+    T("Front plank", L ? 40 : 50, L ? "12kg on your back" : "20kg on your back", "30s"),
+    T("Side plank", 30, L ? "6kg · switch sides half way" : "10-12kg · switch sides half way", "30s"),
+    T("Farmer's carry", 40, "heavy · walk 40m", "30s"), R("Dead bug", "8 each side", "30s"), R("Hanging knee raise", "10-12 reps", "30s") ] }),
+  Y: (r) => ({ name: "Core: gym ball", tag: "Core", cat: "core", reel: "ballCore", rounds: r, roundRest: 60, note: "From your saves: rock solid abs from one ball. Control over speed.", items: [
     R("Stability ball pikes", "10 reps", "30s"), R("Body saw", "10 reps", "30s"), R("Stir the pot", "8 each way", "30s"),
     R("Ball plank knee raises", "10 each side", "30s"), R("Dead bug ball pass", "8 each side", "30s") ] }),
-  Z: (r) => ({ name: `Core: kettlebell planks · ${r} rounds`, note: "From your saves: force, rotation and stability under load.", est: 10, rounds: r, items: [
+  Z: (r) => ({ name: "Core: kettlebell planks", tag: "Core", cat: "core", reel: "kbCore", rounds: r, roundRest: 60, note: "From your saves: strength, rotation and stability under load.", items: [
     R("KB rotational plank", "6 each side", "30s"), R("KB around-the-world plank", "6 each way", "30s"),
     R("KB plank drag", "8 each side", "30s"), R("Pallof press", "10 each side · 2s hold", "30s") ] }),
-  W: (r, L) => ({ name: `Core: compression + hanging · ${r} rounds`, note: "From your saves: gymnast-style core. Long spine, slow reps.", est: 10, rounds: r, items: [
+  W: (r, L) => ({ name: "Core: gymnast style", tag: "Core", cat: "core", reel: "compress", rounds: r, roundRest: 60, note: "From your saves: long spine, slow reps.", items: [
     R("Seated compression leg lifts", "10 reps", "30s"), T("V-sit hold", L ? 20 : 30, L ? "20s" : "30s", "30s"),
     R("Hanging knee raise around the worlds", "6 each way", "30s"), T("Hollow hold", 30, "30s", "30s"), T("Bear plank hold", 30, "30s", "30s") ] }),
 };
 
 const FINISHERS = {
-  row: { name: "Finisher: row", est: 6, items: [M("Row 500m", "hard, hold your split")] },
-  slam: { name: "Finisher: med-ball slams · 5 rounds", est: 6, rounds: 5, items: [T("Med-ball slams", 30, "30s on / 30s off", "30s")] },
-  bike: { name: "Finisher: bike sprints", est: 6, items: [M("Bike sprints", "6 x 20s all-out / 40s easy")] },
-  swings: { name: "Finisher: KB swings", est: 6, items: [M("KB swings", "5 x 15 · 30s rest")] },
-  carry: { name: "Finisher: carries", est: 6, items: [M("Farmer's carry", "3 x 40m heavy · 60s rest")] },
-  jog: { name: "Cool-down jog", est: 8, items: [T("Easy jog", 480, "8 min, easy")] },
+  row: { name: "Finisher: row", tag: "Finisher", cat: "finish", items: [T("Row 500m", 130, "500m, hard")] },
+  slam: { name: "Finisher: med-ball slams", tag: "Finisher", cat: "finish", rounds: 5, roundRest: 30, items: [T("Med-ball slams", 30, "30s all-out")] },
+  bike: { name: "Finisher: bike sprints", tag: "Finisher", cat: "finish", rounds: 6, roundRest: 0, items: [T("Bike sprint", 20, "20s all-out", 0), T("Easy pedal", 40, "40s easy")] },
+  swings: { name: "Finisher: kettlebell swings", tag: "Finisher", cat: "finish", items: [S("KB swings", "5 x 15", "30s")] },
+  carry: { name: "Finisher: carries", tag: "Finisher", cat: "finish", items: [S("Farmer's carry", "3 x 40m heavy", "60s", { work: 40 })] },
+  jog: { name: "Cool-down jog", tag: "Cool-down", cat: "finish", items: [T("Easy jog", 480, "8 min, easy")] },
 };
 
 const DAYS = {
-  power1: { title: "Power: Jump & Land", kind: "train", watch: "High Intensity Interval Training",
-    focus: "Vertical power. Box jumps and landings first, then strength for the legs, then core.",
+  power1: { title: "Jump & Legs", kind: "train", watch: "High Intensity Interval Training",
+    focus: "Jumping power first while you're fresh, then leg strength, then core.",
     core: ["X", "Y", "Z"], fin: ["row", "slam", "bike"],
     build: ({ s, v }) => [
-      { name: "Plyometrics: jump & land", note: PLYO_NOTE, est: 10, items: [
+      { name: "Jumps", tag: "Jumps", cat: "plyo", reel: ["plyo10", "athlete5", "plyoEase"][v], note: PLYO_NOTE, items: [
         [S("Pogo hops", `${s} x 20`, PR), S("Squat jump", `${s} x 5 · stick it`, PR), S("Box jump", `${s} x 5 · step down`, PR), S("Broad jump", `${s} x 4 · stick it`, PR)],
         [S("Explosive plate hops", `${s} x 8`, PR), S("Seated box jump", `${s} x 5`, PR), S("Box jump", `${s} x 5 · step down`, PR), S("Split squat jumps", `${s} x 6 each leg`, PR)],
         [S("Lateral line hops", `${s} x 10 each way`, PR), S("Tuck jumps", `${s} x 5`, PR), S("Repeated broad jumps", `${s} x 3 in a row`, PR), S("Step-up jumps", `${s} x 6 each leg`, PR)],
       ][v] },
-      { name: "Strength: legs for power", note: "Controlled and full range. 90s between sets.", est: 16, items: [
-        [S("Goblet squat", `${s} x 10`, "90s"), S("Single-leg RDL", `${s} x 8 each`, "90s"), S("Bulgarian split squat", `${s} x 8 each`, "90s")],
-        [S("KB sumo deadlift", `${s} x 10`, "90s"), S("Reverse lunge and press", `${s} x 8 each`, "90s"), S("Cossack squat", `${s} x 8 each`, "90s")],
-        [S("Explosive box squat", `${s} x 6 · drive up fast`, "2 min"), S("Step-up with knee drive", `${s} x 8 each`, "90s"), T("Copenhagen plank", 20, `${s} x 20s each side`, "45s")],
+      { name: "Leg strength", tag: "Legs", cat: "strength", note: "Controlled and full range.", items: [
+        [S("Goblet squat", `${s} x 10`, "90s"), S("Single-leg RDL", `${s} x 8 each leg`, "90s"), S("Bulgarian split squat", `${s} x 8 each leg`, "90s")],
+        [S("KB sumo deadlift", `${s} x 10`, "90s"), S("Reverse lunge and press", `${s} x 8 each side`, "90s"), S("Cossack squat", `${s} x 8 each side`, "90s")],
+        [S("Explosive box squat", `${s} x 6 · drive up fast`, "2 min"), S("Step-up with knee drive", `${s} x 8 each leg`, "90s"), S("Copenhagen plank", `${s} x 20s each side`, "45s")],
       ][v] },
     ] },
-  upper: { title: "Strength: Pull, Push & Core", kind: "train", watch: "Functional Strength Training",
+  upper: { title: "Upper Body & Core", kind: "train", watch: "Functional Strength Training",
     focus: "Explosive upper body while fresh, then pulling and pressing strength, then core.",
     core: ["W", "X", "Y"], fin: ["swings", "carry", "row"],
     build: ({ s, v }) => [
-      { name: "Explosive upper", note: "Every rep fast. Full rest between sets.", est: 6, items: [
+      { name: "Explosive upper body", tag: "Power", cat: "plyo", reel: "pushups", note: "Every rep fast. Full rest between sets.", items: [
         [S("Explosive press-ups", `${s} x 5`, "90s"), S("Med-ball chest pass", `${s} x 8`, "60s")],
         [S("Explosive press-ups", `${s} x 5`, "90s"), S("Med-ball overhead slam", `${s} x 8`, "60s")],
         [S("Explosive press-ups", `${s} x 5`, "90s"), S("Med-ball scoop toss", `${s} x 6 each side`, "60s")],
       ][v] },
-      { name: "Strength: pull & push", note: "Full range, control the lowering. 90s-2 min between sets.", est: 16, items: [
-        [S("Pull-ups", `${s} x 6-8`, "2 min"), S("Dips", `${s} x 8-12`, "2 min"), S("KB push press", `${s} x 8 each`, "90s"), S("Renegade row", `${s} x 8 each`, "90s")],
-        [S("Chin-ups", `${s} x 6-8`, "2 min"), S("Pike push-ups", `${s} x 8-10`, "2 min"), S("Renegade row", `${s} x 8 each`, "90s"), S("Tempo push-ups", `${s} x 12 · 3s down`, "90s")],
-        [S("Pull-ups", `${s} x 6-8`, "2 min"), S("KB clean and press", `${s} x 6 each`, "90s"), S("Dips", `${s} x 8-12`, "2 min"), M("Dead hang", "2 x max · aim for 60s", "90s")],
+      { name: "Pull and push strength", tag: "Upper", cat: "strength", note: "Full range, control the lowering.", items: [
+        [S("Pull-ups", `${s} x 6-8`, "2 min"), S("Dips", `${s} x 8-12`, "2 min"), S("KB push press", `${s} x 8 each arm`, "90s"), S("Renegade row", `${s} x 8 each arm`, "90s")],
+        [S("Chin-ups", `${s} x 6-8`, "2 min"), S("Pike push-ups", `${s} x 8-10`, "2 min"), S("Renegade row", `${s} x 8 each arm`, "90s"), S("Tempo push-ups", `${s} x 12 · 3s down`, "90s")],
+        [S("Pull-ups", `${s} x 6-8`, "2 min"), S("KB clean and press", `${s} x 6 each arm`, "90s"), S("Dips", `${s} x 8-12`, "2 min"), S("Dead hang", "2 x as long as you can, aim for 60s", "90s", { work: 60 })],
       ][v] },
     ] },
-  power2: { title: "Power: Bound & Rotate", kind: "train", watch: "High Intensity Interval Training",
-    focus: "Side-to-side power and rotation: the athletic stuff. Then single-leg strength and core.",
+  power2: { title: "Side-to-Side Power", kind: "train", watch: "High Intensity Interval Training",
+    focus: "Sideways power and rotation: the athletic stuff. Then single-leg strength and core.",
     core: ["Z", "W", "X"], fin: ["slam", "bike", "row"],
     build: ({ s, v }) => [
-      { name: "Plyometrics: bound & rotate", note: PLYO_NOTE, est: 10, items: [
-        [S("Skater bounds", `${s} x 5 each side`, PR), S("Lateral line hops", `${s} x 10 each way`, PR), S("Lateral split squat jumps", `${s} x 5 each`, PR), S("Med-ball rotational throw", `${s} x 6 each side`, PR)],
-        [S("Single-leg hops", `${s} x 4 each leg`, PR), T("Side-to-side box shuffle", 20, `${s} x 20s`, PR), S("Bulgarian split squat jumps", `${s} x 5 each`, PR), S("Med-ball overhead slam", `${s} x 8`, PR)],
+      { name: "Jumps: sideways and rotation", tag: "Jumps", cat: "plyo", reel: ["plyoEase", "plyoStart", "athlete5"][v], note: PLYO_NOTE, items: [
+        [S("Skater bounds", `${s} x 5 each side`, PR), S("Lateral line hops", `${s} x 10 each way`, PR), S("Lateral split squat jumps", `${s} x 5 each side`, PR), S("Med-ball rotational throw", `${s} x 6 each side`, PR)],
+        [S("Single-leg hops", `${s} x 4 each leg`, PR), S("Side-to-side box shuffle", `${s} x 20s`, PR), S("Bulgarian split squat jumps", `${s} x 5 each leg`, PR), S("Med-ball overhead slam", `${s} x 8`, PR)],
         [S("Hurdle hops", `${s} x 5`, PR), S("Skater bounds", `${s} x 5 each side`, PR), S("Split squat jumps", `${s} x 6 each leg`, PR), S("Med-ball scoop toss", `${s} x 6 each side`, PR)],
       ][v] },
-      { name: "Strength: single-leg & rotation", note: "Own every position. Slow on the way down.", est: 15, items: [
-        [S("Lateral lunge", `${s} x 8 each · goblet`, "90s"), S("KB windmill", "3 x 5 each side", "60s"), R("Pallof press", `${s} x 10 each side`, "45s")],
-        [S("Cossack squat", `${s} x 8 each`, "90s"), S("Single-leg RDL", `${s} x 8 each`, "90s"), R("KB around the worlds", "3 x 10 each way", "45s")],
-        [S("Reverse lunge and press", `${s} x 8 each`, "90s"), S("Turkish get-up", "3 x 2 each side", "90s"), R("Lateral med-ball swings", "3 x 10 each side", "45s")],
+      { name: "Single-leg strength and rotation", tag: "Legs", cat: "strength", note: "Own every position. Slow on the way down.", items: [
+        [S("Lateral lunge", `${s} x 8 each side`, "90s"), S("KB windmill", "3 x 5 each side", "60s"), S("Pallof press", `${s} x 10 each side`, "45s")],
+        [S("Cossack squat", `${s} x 8 each side`, "90s"), S("Single-leg RDL", `${s} x 8 each leg`, "90s"), S("KB around the worlds", "3 x 10 each way", "45s")],
+        [S("Reverse lunge and press", `${s} x 8 each side`, "90s"), S("Turkish get-up", "3 x 2 each side", "90s"), S("Lateral med-ball swings", "3 x 10 each side", "45s")],
       ][v] },
     ] },
-  engine: { title: "Engine: Kettlebell Conditioning", kind: "train", watch: "High Intensity Interval Training",
-    focus: "The big calorie day. Kettlebell conditioning from your saves, then core.",
+  engine: { title: "Kettlebell Cardio", kind: "train", watch: "High Intensity Interval Training",
+    focus: "The big calorie day. Kettlebell circuits from your saves, then core.",
     core: ["Y", "Z", "W"], fin: ["carry", "bike", "jog"],
-    build: ({ v, phase, lighter }) => {
-      const rr = lighter ? 3 : phase === 1 ? 4 : 5;
+    build: ({ v, phase, lighter, length, cut = 0 }) => {
+      const rr = (lighter ? 3 : phase === 1 ? 4 : 5) - (length === 45 ? 1 : 0) - cut;
+      const em = length === 45 ? 6 : 8;
       return [
-        { name: "Plyo primer", note: "Two quick sets to wake up the springs.", est: 4, items: [S("Pogo hops", "2 x 20", "60s"), S("Broad jump", "2 x 3 · stick it", "60s")] },
+        { name: "Quick jumps", tag: "Jumps", cat: "plyo", note: "Two quick sets to wake up the legs.", items: [S("Pogo hops", "2 x 20", "60s"), S("Broad jump", "2 x 3 · stick it", "60s")] },
         [
-          { name: `250-rep set · ${rr} rounds of 10 each`, note: "From your saves: 5 moves, 1 kettlebell. 1 min between rounds.", est: 18, rounds: rr, items: [
-            R("KB swings", "10"), R("KB halos", "10 (5 each way)"), R("KB around the worlds", "10"), R("KB sumo deadlift", "10"), R("KB squeeze press", "10")] },
-          { name: `20-min KB circuit · ${lighter ? 2 : 3} rounds`, note: "From your saves: 30s on, 30s off.", est: 20, rounds: lighter ? 2 : 3, items: [
+          { name: `250-rep kettlebell set · ${rr} rounds`, tag: "Cardio", cat: "cond", reel: "kb250", rounds: rr, roundRest: 60, note: "From your saves: 5 moves, 1 kettlebell, 10 reps each.", items: [
+            R("KB swings", "10 reps", "10s"), R("KB halos", "10 reps in total", "10s"), R("KB around the worlds", "10 reps in total", "10s"), R("KB sumo deadlift", "10 reps", "10s"), R("KB squeeze press", "10 reps", "10s")] },
+          { name: `20-minute kettlebell circuit · ${lighter ? 2 : 3} rounds`, tag: "Cardio", cat: "cond", reel: "kb20", rounds: lighter ? 2 : 3, roundRest: 60, note: "From your saves: 30s on, 30s off.", items: [
             T("KB swings", 30, "30s on", "30s"), T("Goblet squat", 30, "30s on", "30s"), T("Reverse lunge", 30, "30s on", "30s"),
             T("Push-up + mountain climbers", 30, "30s on", "30s"), T("KB RDL", 30, "30s on", "30s"), T("KB around the worlds", 30, "30s on", "30s")] },
-          { name: "Swing + get-up EMOM · 12 min", note: "Odd minutes: 15 swings. Even minutes: 1 get-up each side.", est: 14, items: [
-            M("KB swings", "15 on odd minutes"), M("Turkish get-up", "1 each side on even minutes"), M("Farmer's carry", "then 3 x 40m heavy")] },
+          { name: `Every minute: swings and get-ups · ${em * 2} min`, tag: "Cardio", cat: "cond", rounds: em, roundRest: 0, note: "Do the reps at the start of each minute, rest for whatever's left.", items: [
+            T("KB swings", 60, "15 swings, then rest", 0), T("Turkish get-up", 60, "1 each side, then rest", 0)] },
         ][v],
       ];
     } },
-  speed: { title: "Athletic: Speed & Run", kind: "train", watch: "Running",
-    focus: "Running mechanics and speed, working toward the 1km and 100m tests. Then core.",
+  speed: { title: "Run & Speed", kind: "train", watch: "Running",
+    focus: "Running form and speed, working toward the 1km and 100m tests. Then core.",
     core: ["X", "W", "Z"], fin: ["jog", "jog", "jog"],
-    build: ({ v, phase, lighter }) => {
-      const n = (lighter ? 4 : 6) + (phase - 1) * 2;
+    build: ({ v, phase, lighter, length }) => {
+      const n = (lighter ? 4 : 6) + (phase - 1) * 2 + (length === 60 ? 2 : 0);
+      const km = phase === 1 || lighter || length === 45 ? 2 : 3;
       return [
-        { name: "Running drills", note: "Sharpen the mechanics and wake up the springs before going fast.", est: 5, items: [
-          M("A-skips", "2 x 20m"), M("High knees", "2 x 20m"), S("Pogo hops", "2 x 15"), M("Carioca", "2 x 20m each way")] },
+        { name: "Running drills", tag: "Drills", cat: "drill", reel: "twitchy", note: "Sharpen your running form before going fast.", items: [
+          S("A-skips", "2 x 20m", "20s", { work: 20 }), S("High knees", "2 x 20m", "20s", { work: 20 }), S("Pogo hops", "2 x 15", "20s"), S("Carioca", "2 x 20m each way", "20s", { work: 30 })] },
         [
-          { name: `Sprints · ${n} x 15s fast / 45s walk`, note: "Track or treadmill. Fast but relaxed.", est: 12, rounds: n, items: [T("Sprint", 15, "fast"), T("Walk back", 45, "recover")] },
-          { name: "1km tempo repeats", note: "Practising the benchmark: 1km under 6 minutes.", est: 14, items: [M("1km run", `${phase === 1 || lighter ? 2 : 3} x 1km @ 6:00 pace · 2 min rest`)] },
-          { name: "Strides to 100m", note: "Building toward the 100m in under 15 seconds test.", est: 10, items: [M("Strides", `${lighter ? 4 : 6} x 100m, build to fast · walk back`)] },
+          { name: `Sprints · ${n} rounds`, tag: "Run", cat: "run", rounds: n, roundRest: 0, note: "Track or treadmill. 15 seconds fast, 45 seconds walk.", items: [T("Sprint", 15, "fast", 0), T("Walk back", 45, "recover")] },
+          { name: "1km repeats", tag: "Run", cat: "run", note: "Practising the test: 1km in under 6 minutes.", items: [S("1km run", `${km} x 1km at 6:00 pace`, "2 min", { work: 360 })] },
+          { name: "Strides", tag: "Run", cat: "run", note: "Building toward the 100m in under 15 seconds.", items: [S("Strides", `${(lighter ? 4 : 6) + (length === 60 ? 2 : 0)} x 100m, build to fast`, "60s", { work: 20 })] },
         ][v],
       ];
     } },
-  rec1: { title: "Recovery: Mobility & Flush", kind: "recover", watch: "Flexibility",
-    focus: "Light day. Easy walk for calories, the active-rest mobility session from your saves, light core.",
+  rec1: { title: "Recovery: Mobility", kind: "recover", watch: "Flexibility",
+    focus: "Light day. Easy walk for the calories, then this mobility session from your saves.",
+    walk: "30-45 min easy walk",
     build: () => [
-      { name: "Easy walk · zone 2", note: "Brisk but chatty. Can be split through the day. This is most of today's burn.", est: 30, items: [T("Walk", 30 * 60, "30-45 min, brisk")] },
-      { name: "Mobility: active rest session", note: "From your saves: the 'Mobility Monday' active-rest routine.", est: 12, items: [
-        T("Forward fold to deep squat", 120, "2 min, flow between"), R("Deep squat knee taps", "10 each side"), R("Tactical frog", "10 slow reps"),
-        R("Elevated single-leg lifts", "10 each leg"), R("Cossack to hip rotations", "8 each side · light")] },
-      { name: "Light core activation", note: "Just switch it on. No weight, no grinding.", est: 5, items: [R("Bird dog", "10 each side"), R("Dead bug", "8 each side · bodyweight")] },
-      { name: "Foam roll + hang", est: 10, items: [T("Foam roll", 480, "8 min: legs, glutes, upper back"), M("Dead hang", "2 x 30-60s")] },
+      { name: "Mobility: active rest", tag: "Mobility", cat: "mobility", flow: true, reel: "mobMon", note: "From your saves: the 'Mobility Monday' routine.", items: [
+        T("Forward fold to deep squat", 120, "2 min, flow between them"), R("Deep squat knee taps", "10 each side"), R("Tactical frog", "10 slow reps"),
+        R("Elevated single-leg lifts", "10 each leg"), R("Cossack to hip rotations", "8 each side, light")] },
+      { name: "Light core", tag: "Core", cat: "core", flow: true, note: "Just switch it on. No weight, no grinding.", items: [R("Bird dog", "10 each side"), R("Dead bug", "8 each side")] },
+      { name: "Foam roll and hang", tag: "Recovery", cat: "mobility", items: [T("Foam roll", 480, "8 min: legs, glutes, upper back", "20s"), S("Dead hang", "2 x 30-60s", "45s", { work: 45 })] },
     ] },
-  rec2: { title: "Recovery: Reset & Walk", kind: "recover", watch: "Flexibility",
-    focus: "Light day. A long easy walk, open the hips, reset the lower back.",
+  rec2: { title: "Recovery: Hips & Back", kind: "recover", watch: "Flexibility",
+    focus: "Light day. A long easy walk, then open the hips and reset the lower back.",
+    walk: "45-60 min easy walk",
     build: () => [
-      { name: "Long walk · zone 2", note: "Easy pace. Can be split through the day.", est: 45, items: [T("Walk", 45 * 60, "45-60 min, easy")] },
-      { name: "Hips: 6 moves x 30s", note: "From your saves: 34 years of kicking, these keep the hips open.", est: 6, items: [
+      { name: "Hips: 6 moves", tag: "Mobility", cat: "mobility", flow: true, reel: "hips6", note: "From your saves: these keep the hips open.", items: [
         T("Seated straddle reach", 30, "30s"), T("90/90 hip switches", 30, "30s"), T("Cossack reach", 30, "30s"),
-        T("Frog hold", 30, "30s"), T("Standing knee raise hold", 30, "30s, 15s each leg"), T("Leg swings", 30, "30s, front and side")] },
-      { name: "Lower back reset (foam roller)", note: "From your saves: 10 slow reps per move.", est: 6, items: [
-        R("Roller squeeze leg lifts", "10 slow"), R("Roller squeeze rock backs", "10 slow"), R("Scorpion cross-overs", "10 slow"), R("Bear hover rock backs", "10 slow")] },
-      { name: "Daily 30 + hang", est: 5, items: [R("Hindu push-ups", "10-15 reps"), M("Dead hang", "2 x 30-60s")] },
+        T("Frog hold", 30, "30s"), T("Standing knee raise hold", 30, "30s, switch legs half way"), T("Leg swings", 30, "30s, front and side")] },
+      { name: "Lower back reset (foam roller)", tag: "Back", cat: "mobility", flow: true, reel: "back", note: "From your saves: 10 slow reps per move.", items: [
+        R("Roller squeeze leg lifts", "10 slow reps"), R("Roller squeeze rock backs", "10 slow reps"), R("Scorpion cross-overs", "10 slow reps"), R("Bear hover rock backs", "10 slow reps")] },
+      { name: "Daily 30 and hang", tag: "Recovery", cat: "mobility", reel: "daily30", items: [R("Hindu push-ups", "10-15 reps", "20s"), S("Dead hang", "2 x 30-60s", "45s", { work: 45 })] },
     ] },
 };
-// Weekday (0 = Sunday) -> session
 const SCHEDULE = { 1: "power1", 2: "upper", 3: "rec1", 4: "power2", 5: "engine", 6: "speed", 0: "rec2" };
-const DAY_ORDER = ["power1", "upper", "rec1", "power2", "engine", "speed", "rec2"];
-const DAY_SHORT = { power1: "Mon", upper: "Tue", rec1: "Wed", power2: "Thu", engine: "Fri", speed: "Sat", rec2: "Sun" };
 
-const buildSession = (dayKey, week, variant, length, lighter) => {
+// ---------- building a session ----------
+const buildSession = (dayKey, week, variant, length, lighter, trim = {}) => {
   const def = DAYS[dayKey];
   const phase = phaseOf(week);
-  const s = Math.max(2, (phase === 1 ? 3 : 4) - (lighter ? 1 : 0));
-  const rounds = lighter || phase === 1 ? 2 : 3;
+  const s = Math.max(2, (phase === 1 ? 3 : 4) - (lighter ? 1 : 0) - (trim.cut || 0));
+  const rounds = Math.max(1, (lighter || phase === 1 ? 2 : 3) + (trim.extra || 0));
   const sub = (it) => {
     if (phase !== 1 || !FOUNDATION_SUB[it.label]) return it;
     const [label, d] = FOUNDATION_SUB[it.label];
@@ -343,17 +374,114 @@ const buildSession = (dayKey, week, variant, length, lighter) => {
     blocks = def.build();
   } else {
     const skip = length === 45 ? 3 : 5;
-    const main = def.build({ s, v: variant, phase, lighter }).map((b) => ({ ...b, items: b.items.map(sub) }));
+    const main = def.build({ s, v: variant, phase, lighter, length, cut: trim.cut || 0 }).map((b) => {
+      let items = b.items.map(sub);
+      if (trim.drop && (b.cat === "plyo" || b.cat === "strength") && items.length > 2) items = items.slice(0, Math.max(2, items.length - trim.drop));
+      return { ...b, items };
+    });
     blocks = [
-      { name: "Skip rope", warmup: true, est: skip, note: "Light on the feet, find a rhythm, mix in footwork.", items: [T("Skip rope", skip * 60, `${skip} min · easy`)] },
-      { ...PRIMERS[variant], warmup: true, est: 5 },
+      { name: "Warm-up: skipping", tag: "Warm-up", cat: "warm", note: "Light on the feet, find a rhythm, mix in some footwork.", items: [T("Skip rope", skip * 60, `${skip} min, easy`, 20)] },
+      { ...PRIMERS[variant], cat: "warm", flow: true },
       ...main,
       CORES[def.core[variant]](rounds, lighter),
     ];
     if (length === 60) blocks.push(FINISHERS[def.fin[variant]]);
   }
-  return { key: dayKey, title: def.title, kind: def.kind, watch: def.watch, focus: def.focus, blocks,
-    est: blocks.reduce((a, b) => a + (b.est || 0), 0), phase, lighter };
+  return { key: dayKey, title: def.title, kind: def.kind, watch: def.watch, focus: def.focus, walk: def.walk, blocks, phase, lighter };
+};
+
+// ---------- turning a session into a timed run-through ----------
+const secs = (r) => {
+  if (r == null) return null;
+  if (typeof r === "number") return r;
+  if (/till fresh/.test(r)) return 75;
+  const m = String(r).match(/(\d+)\s*(s|min)/);
+  if (!m) return null;
+  return m[2] === "min" ? Number(m[1]) * 60 : Number(m[1]);
+};
+const setsOf = (it) => { const m = (it.detail || "").match(/^(\d+)\s*x\s/); return m ? Number(m[1]) : 1; };
+const repsPart = (it) => { const d = it.detail || ""; return /^\d+\s*x\s/.test(d) ? d.replace(/^\d+\s*x\s*/, "") : d; };
+const eachSide = (it) => /each|switch (sides|legs)|alternate/.test(it.detail || "");
+const workFor = (it, cat) => {
+  if (it.work) return it.work;
+  if (it.type === "time") return it.seconds;
+  const r = repsPart(it);
+  const each = /each/.test(r);
+  const t = r.match(/^(\d+)s/);
+  if (t) return Number(t[1]) * (each ? 2 : 1);
+  const range = r.match(/^(\d+)-(\d+)/);
+  const n = range ? Number(range[2]) : Number((r.match(/\d+/) || ["10"])[0]);
+  let per = cat === "plyo" ? 3.5 : 3;
+  if (/3s down|slow/.test(it.detail || "")) per = 5;
+  if (/pogo|line hops|plate hops|swings|halos|around the worlds/i.test(it.label)) per = 1.8;
+  if (/get-up/i.test(it.label)) per = 25;
+  if (/hold/.test(r)) per += 2;
+  return clamp(Math.round(((each ? n * 2 : n) * per + 5) / 5) * 5, 20, 90);
+};
+const targetText = (it, circuit) => {
+  const r = circuit ? (it.detail || "") : repsPart(it);
+  return r.replace(/^(\d+(?:-\d+)?)(?=\s*(·|$|each|\(|in a row))/, "$1 reps");
+};
+
+const toSteps = (session, restScale = 1) => {
+  const steps = [];
+  const B = session.blocks;
+  B.forEach((b, bi) => {
+    const rounds = b.rounds || 1;
+    const circuit = !!b.rounds;
+    for (let r = 1; r <= rounds; r++) {
+      b.items.forEach((it, ii) => {
+        const sets = circuit ? 1 : (it.type === "time" ? 1 : setsOf(it));
+        const w = workFor(it, b.cat);
+        for (let s = 1; s <= sets; s++) {
+          steps.push({ kind: "work", dur: w, bi, ii, label: it.label, target: targetText(it, circuit || it.type === "time"),
+            set: s, sets, round: r, rounds, block: b.name, reel: b.reel, sides: it.type === "time" && w >= 30 && eachSide(it) });
+          const lastSet = s === sets, lastItem = ii === b.items.length - 1, lastRound = r === rounds;
+          let rest;
+          if (!lastSet) rest = secs(it.rest) ?? 60;
+          else if (!lastItem) rest = b.flow ? 8 : circuit ? (secs(it.rest) ?? 10) : Math.max(20, secs(it.rest) ?? 30);
+          else if (!lastRound) rest = b.roundRest ?? 60;
+          else rest = bi < B.length - 1 ? 30 : 0;
+          if (rest >= 45 && restScale < 1) rest = Math.max(40, Math.round((rest * restScale) / 5) * 5);
+          if (rest > 0) steps.push({ kind: "rest", dur: rest, bi, block: b.name, between: lastSet && lastItem });
+        }
+      });
+    }
+  });
+  // every rest knows what's next
+  for (let i = steps.length - 1, next = null; i >= 0; i--) {
+    if (steps[i].kind === "work") next = steps[i]; else steps[i].next = next;
+  }
+  if (steps.length) steps.unshift({ kind: "ready", dur: 10, next: steps[0], block: "Get ready" });
+  let t = 0;
+  steps.forEach((st) => { st.start = t; t += st.dur; });
+  return steps;
+};
+
+// Fit the session to 45 or 60 minutes: shorten rests first, then drop an extra, then a set.
+const TRIMS = [{ r: 1 }, { r: 0.85 }, { r: 0.85, drop: 1 }, { r: 0.75, drop: 1 }, { r: 0.75, drop: 1, cut: 1 }, { r: 0.7, drop: 2, cut: 1 }, { r: 0.7, drop: 2, cut: 1, extra: -1 }];
+const planSession = (dayKey, week, variant, length, lighter) => {
+  let out = null;
+  for (const t of TRIMS) {
+    const s = buildSession(dayKey, week, variant, length, lighter, t);
+    const steps = toSteps(s, t.r);
+    const total = steps.length ? steps[steps.length - 1].start + steps[steps.length - 1].dur : 0;
+    out = { ...s, steps, total, trim: t };
+    if (s.kind === "recover" || total <= length * 60 + 90) break;
+  }
+  // too short? add a core round (or two)
+  if (out.kind === "train") {
+    for (const extra of [1, 2]) {
+      if (out.total >= length * 60 - 300) break;
+      const t = { ...out.trim, extra };
+      const s = buildSession(dayKey, week, variant, length, lighter, t);
+      const steps = toSteps(s, t.r || 1);
+      const total = steps[steps.length - 1].start + steps[steps.length - 1].dur;
+      if (total > length * 60 + 90) break;
+      out = { ...s, steps, total, trim: t };
+    }
+  }
+  return out;
 };
 
 // ============================================================
@@ -362,54 +490,34 @@ const buildSession = (dayKey, week, variant, length, lighter) => {
 const planFor = (p, kg, today) => {
   const age = p.age || 35;
   const bmr = 10 * kg + 6.25 * p.heightCm - 5 * age + (p.sex === "female" ? -161 : 5);
-  const everyday = bmr * 1.3;                                  // daily life without workouts
+  const everyday = bmr * 1.3;
   const daysLeft = Math.max(7, daysBetween(today, p.targetDate));
   const toLose = Math.max(0, kg - p.goalWeight);
   const rawDeficit = (toLose * 7700) / daysLeft;
-  const deficit = Math.min(rawDeficit, 1000);                  // never more than 1,000 a day
+  const deficit = Math.min(rawDeficit, 1000);
   const scale = kg / 87;
-  const burnTrain = Math.round((700 * scale) / 10) * 10;      // Apple Watch Active, training day
-  const burnRecover = Math.round((400 * scale) / 10) * 10;    // Apple Watch Active, recovery day
-  const realExercise = ((5 * burnTrain + 2 * burnRecover) / 7) * 0.7; // watches overstate the burn
+  const burnTrain = Math.round((700 * scale) / 10) * 10;
+  const burnRecover = Math.round((400 * scale) / 10) * 10;
+  const realExercise = ((5 * burnTrain + 2 * burnRecover) / 7) * 0.7;
   const eat = Math.max(Math.round(bmr / 50) * 50, Math.round((everyday + realExercise - deficit) / 50) * 50);
   const protein = Math.round((2 * p.goalWeight) / 5) * 5;
   return { bmr: Math.round(bmr), eat, protein, burnTrain, burnRecover, weekly: 5 * burnTrain + 2 * burnRecover,
     perWeek: toLose / (daysLeft / 7), deficit: Math.round(deficit), capped: rawDeficit > 1000, toLose, daysLeft, ageMissing: !p.age };
 };
 
-// ============================================================
-//  10 PHYSICAL TESTS (from your saves)
-// ============================================================
 const TESTS = [
-  "Bench press 1 x bodyweight, 1 clean rep",
-  "Squat 1.5 x bodyweight, full depth",
-  "Deadlift 2 x bodyweight, 1 rep",
-  "Run 1km in under 6 minutes",
-  "10 strict pull-ups, dead hang to chin over bar",
-  "50 push-ups unbroken, chest to floor",
-  "2-minute plank, straight line",
-  "Sprint 100m in under 15 seconds",
-  "Farmer's carry your bodyweight for 50m",
-  "Touch your toes, flat-footed",
+  "Bench press 1 x bodyweight, 1 clean rep", "Squat 1.5 x bodyweight, full depth", "Deadlift 2 x bodyweight, 1 rep",
+  "Run 1km in under 6 minutes", "10 strict pull-ups, dead hang to chin over bar", "50 push-ups unbroken, chest to floor",
+  "2-minute plank, straight line", "Sprint 100m in under 15 seconds", "Farmer's carry your bodyweight for 50m", "Touch your toes, flat-footed",
 ];
-
-const PRINCIPLES = [
-  "Strong core, athletic, mobile: every session hits all three.",
-  "Plyos first, while fresh. Stop a set when height or form drops.",
-  "5 hard days, 2 light recovery days. Move every day.",
-  "The cut is mostly food: hit the eat target and the protein. Training keeps the muscle.",
-  "Log Active calories (not Total) from your Watch.",
-  "No skill moves (no muscle-ups, levers or pistols). Accessible and sustainable.",
-];
-
 const MEALS = [
   ["Grilled chicken power salad", "about 400 kcal, 55g protein", "@trayreborn"],
-  ["Protein oats with berries for breakfast", "filling, easy to repeat", "@taylorallwell__2.0"],
+  ["Protein oats with berries", "filling breakfast, easy to repeat", "@taylorallwell__2.0"],
   ["Crispy carrot wrap with chilli chicken", "high protein, lower carb", "@ashmeredith11"],
   ["Jerk chicken poppers", "250 kcal, 25g protein a serving", "@itzpmartin"],
   ["Garlic parmesan chicken sheet-pan wraps", "batch for the week", "@jalalsamfit"],
-  ["Sweet potato, steak and avocado crema", "post-training meal", "@foodbybrandon_"],
-  ["Potato taco shells for burger night", "macro-friendly swap for buns", "@alexastancofit"],
+  ["Sweet potato, steak and avocado crema", "after training", "@foodbybrandon_"],
+  ["Potato taco shells for burger night", "lighter swap for buns", "@alexastancofit"],
   ["Lasagna-style wrap bake", "comfort food, lighter", "@recipesbyvictoria"],
   ["Low-calorie sweet snacks", "for the evening sweet tooth", "@foodiesguide__"],
   ["Mediterranean whole-food day", "oily fish, veg, olive oil, fibre", "@risytraining"],
@@ -417,84 +525,112 @@ const MEALS = [
 ];
 const FOOD_RULES = [
   "1kg of fat is about 7,700 kcal. Your daily target already builds that in.",
-  "You can't out-train a bad diet: watches overstate the burn and the body compensates.",
-  "Log food for the first 2 weeks as a check. Most people find too little protein.",
-  "Pick foods that keep you full for the calories: protein, veg, fruit, potatoes, oats.",
-  "Get the basics right first: sleep, stress, food. The fat comes off easier.",
+  "You can't out-train a bad diet: watches overstate the burn.",
+  "Log food for the first 2 weeks as a check. Most people eat too little protein.",
+  "Pick foods that fill you up for the calories: protein, veg, fruit, potatoes, oats.",
+  "Sleep, stress and food first. The fat comes off easier.",
 ];
 
 // ============================================================
-//  UI PIECES
+//  SOUND, VOICE, SCREEN
 // ============================================================
-const card = { background: "#111", border: "1px solid #1f1f1f", borderRadius: 14, padding: 16, marginBottom: 14 };
-const lab = { fontFamily: MONO, fontSize: 11, letterSpacing: "0.12em", textTransform: "uppercase", color: "#888" };
-const btn = (primary) => ({ width: "100%", padding: 16, borderRadius: 14, border: primary ? "none" : "1px solid #262626",
-  background: primary ? ACCENT : "transparent", color: primary ? "#0a0a0a" : "#aaa", fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: SANS });
-const chip = (on, c = ACCENT) => ({ padding: "8px 12px", borderRadius: 999, cursor: "pointer", fontSize: 12, fontWeight: 600, fontFamily: MONO,
-  border: on ? `1.5px solid ${c}` : "1px solid #262626", background: on ? `${c}1f` : "#111", color: on ? "#fff" : "#888" });
-const inp = { background: "#0d0d0d", border: "1px solid #262626", borderRadius: 10, color: "#e5e5e5", padding: "10px 12px", fontSize: 14, fontFamily: MONO, boxSizing: "border-box" };
-const linkBtn = { background: "none", border: "none", color: "#666", fontSize: 13, cursor: "pointer", fontFamily: MONO, padding: 0 };
+const audio = { ctx: null };
+const unlockAudio = () => { try { if (!audio.ctx) audio.ctx = new (window.AudioContext || window.webkitAudioContext)(); audio.ctx.resume(); } catch { /* ignore */ } };
+const beep = (freq = 880, ms = 130) => {
+  try {
+    const c = audio.ctx; if (!c) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = freq; o.connect(g); g.connect(c.destination);
+    g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.35, c.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + ms / 1000);
+    o.start(); o.stop(c.currentTime + ms / 1000 + 0.02);
+  } catch { /* ignore */ }
+};
+const say = (text) => {
+  try { const s = window.speechSynthesis; if (!s) return; s.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.03; s.speak(u); } catch { /* ignore */ }
+};
 
-function Timer({ seconds }) {
-  const [rem, setRem] = useState(seconds);
-  const [run, setRun] = useState(false);
-  const endRef = useRef(null);
-  useEffect(() => { setRem(seconds); setRun(false); endRef.current = null; }, [seconds]);
-  // timestamp-based: keeps correct time if the phone locks or you switch apps
-  useEffect(() => {
-    if (!run) return;
-    const tick = () => {
-      const left = Math.max(0, Math.round((endRef.current - Date.now()) / 1000));
-      setRem(left);
-      if (left <= 0) { setRun(false); try { navigator.vibrate && navigator.vibrate([120, 60, 120]); } catch { /* ignore */ } }
-    };
-    tick();
-    const id = setInterval(tick, 250);
-    const onVis = () => { if (!document.hidden) tick(); };
-    document.addEventListener("visibilitychange", onVis);
-    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
-  }, [run]);
-  const done = rem === 0, pct = ((seconds - rem) / seconds) * 100;
-  const onClick = () => {
-    if (done) { setRem(seconds); endRef.current = null; }
-    else if (run) setRun(false);
-    else { endRef.current = Date.now() + rem * 1000; setRun(true); }
-  };
+// ============================================================
+//  SMALL PIECES
+// ============================================================
+const cardS = { background: C.card, borderRadius: 22, padding: 18, marginBottom: 14, boxShadow: "0 1px 2px rgba(0,0,0,0.04), 0 4px 16px rgba(0,0,0,0.04)" };
+const h2S = { fontSize: 13, fontWeight: 700, color: C.sub, letterSpacing: "0.02em", margin: 0 };
+const bigBtn = (bg = C.ink, fg = "#fff") => ({ width: "100%", padding: "17px 18px", borderRadius: 18, border: "none", background: bg, color: fg, fontSize: 17, fontWeight: 700, cursor: "pointer", fontFamily: FONT });
+const ghostBtn = { width: "100%", padding: "14px 18px", borderRadius: 16, border: `1px solid ${C.line}`, background: C.card, color: C.ink, fontSize: 15, fontWeight: 600, cursor: "pointer", fontFamily: FONT };
+const inpS = { background: "#F7F6F2", border: `1px solid ${C.line}`, borderRadius: 12, color: C.ink, padding: "12px 14px", fontSize: 16, fontFamily: FONT, boxSizing: "border-box", outline: "none" };
+const seg = (on) => ({ flex: 1, padding: "10px 0", borderRadius: 12, border: "none", cursor: "pointer", fontSize: 14, fontWeight: 700, fontFamily: FONT,
+  background: on ? "#fff" : "transparent", color: on ? C.ink : "rgba(255,255,255,0.85)", boxShadow: on ? "0 1px 3px rgba(0,0,0,0.15)" : "none" });
+
+function Photo({ name, h = 200, radius = 18, label }) {
+  const img = (EX[name] || [])[1];
+  const reel = (EX[name] || [])[2];
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 8 }}>
-      <button onClick={onClick} style={{ background: done ? "#1f3a2e" : run ? "#2a2a2a" : ACCENT, color: done ? GREEN : run ? "#fff" : "#0a0a0a",
-        border: "none", borderRadius: 999, padding: "6px 16px", fontWeight: 700, fontSize: 13, cursor: "pointer", minWidth: 90, fontFamily: MONO }}>
-        {done ? "reset" : run ? "pause" : "start"}
-      </button>
-      <div style={{ flex: 1 }}>
-        <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: done ? GREEN : "#fff", lineHeight: 1 }}>{fmtTime(rem)}</div>
-        <div style={{ height: 3, background: "#262626", borderRadius: 2, marginTop: 6, overflow: "hidden" }}>
-          <div style={{ height: "100%", width: `${pct}%`, background: ACCENT, transition: "width 0.25s linear" }} />
+    <div style={{ position: "relative", height: h, borderRadius: radius, overflow: "hidden", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {img
+        ? <img src={`${EXDB}${img}/0.jpg`} alt={name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+        : <div style={{ textAlign: "center", padding: 16 }}>
+            <div style={{ fontSize: 40, lineHeight: 1 }}>{reel ? "🎬" : "▶"}</div>
+            <div style={{ fontSize: 13, color: C.sub, marginTop: 8, fontWeight: 600 }}>{reel ? "Shown in your saved reel" : "Shown in the video link"}</div>
+          </div>}
+      {label && <span style={{ position: "absolute", left: 10, top: 10, background: C.ink, color: "#fff", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", borderRadius: 8, padding: "4px 8px" }}>{label}</span>}
+    </div>
+  );
+}
+
+function Thumb({ name }) {
+  const img = (EX[name] || [])[1];
+  return (
+    <div style={{ width: 58, height: 58, borderRadius: 14, overflow: "hidden", background: "#fff", border: `1px solid ${C.line}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {img ? <img src={`${EXDB}${img}/0.jpg`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 22 }}>🎬</span>}
+    </div>
+  );
+}
+
+function ReelEmbed({ k }) {
+  const [type, code, who, title] = REELS[k];
+  return (
+    <div>
+      <div style={{ fontSize: 13, color: C.sub, marginBottom: 8 }}>From your saves: <b style={{ color: C.ink }}>@{who}</b> · {title}</div>
+      <div style={{ borderRadius: 16, overflow: "hidden", border: `1px solid ${C.line}`, background: "#fff" }}>
+        <iframe title={`${who} reel`} src={`https://www.instagram.com/${type}/${code}/embed/`} style={{ width: "100%", height: 560, border: "none", display: "block" }} allow="autoplay; encrypted-media" />
+      </div>
+      <a href={reelUrl(k)} target="_blank" rel="noreferrer" style={{ display: "block", textAlign: "center", fontSize: 14, color: C.work, fontWeight: 700, marginTop: 10, textDecoration: "none" }}>Open in Instagram</a>
+    </div>
+  );
+}
+
+// bottom sheet showing how to do one exercise
+function HowTo({ name, detail, blockReel, onClose, zIndex = 50 }) {
+  const [cue, , reel] = EX[name] || ["", "", ""];
+  const rk = reel || blockReel;
+  return (
+    <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(10,12,16,0.55)", zIndex, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+      <div onClick={(e) => e.stopPropagation()} style={{ background: C.bg, width: "100%", maxWidth: 560, maxHeight: "92vh", overflowY: "auto", borderRadius: "26px 26px 0 0", padding: "10px 18px 34px", boxSizing: "border-box" }}>
+        <div style={{ width: 40, height: 5, borderRadius: 3, background: "#D6D3CB", margin: "4px auto 14px" }} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: C.ink, letterSpacing: "-0.02em" }}>{name}</div>
+            {detail && <div style={{ fontSize: 15, color: C.work, fontWeight: 700, marginTop: 4 }}>{detail}</div>}
+          </div>
+          <button onClick={onClose} style={{ background: "#E9E7E1", border: "none", borderRadius: 999, width: 34, height: 34, fontSize: 18, cursor: "pointer", flexShrink: 0 }} aria-label="Close">×</button>
         </div>
+        <div style={{ ...cardS, padding: 8, marginTop: 14 }}><Photo name={name} h={210} /></div>
+        <div style={{ ...cardS }}>
+          <div style={h2S}>HOW TO DO IT</div>
+          <div style={{ fontSize: 16, color: C.ink, lineHeight: 1.5, marginTop: 8 }}>{cue}</div>
+        </div>
+        {rk && <div style={cardS}><ReelEmbed k={rk} /></div>}
+        <a href={youtube(name)} target="_blank" rel="noreferrer" style={{ ...ghostBtn, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}>▶ Watch a video on YouTube</a>
       </div>
     </div>
   );
 }
 
-// two stills (start / finish), tap to flip, no auto-motion
-function ExImg({ id, alt }) {
-  const [frame, setFrame] = useState(0);
-  const st = (v) => ({ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "left center", opacity: v ? 1 : 0, transition: "opacity 0.2s" });
+function Bar({ pct, color = C.work, bg = "#EFEDE7", h = 8 }) {
   return (
-    <div onClick={() => setFrame((f) => 1 - f)} role="button" aria-label={`${alt} positions, tap to flip`}
-      style={{ position: "relative", height: 170, marginTop: 10, borderRadius: 10, cursor: "pointer", overflow: "hidden", background: "#0d0d0d", border: "1px solid #1f1f1f" }}>
-      <img src={`${EXDB}${id}/0.jpg`} alt={`${alt}, start`} style={st(frame === 0)} />
-      <img src={`${EXDB}${id}/1.jpg`} alt={`${alt}, finish`} style={st(frame === 1)} />
-      <span style={{ position: "absolute", right: 8, bottom: 8, fontSize: 10, fontWeight: 700, fontFamily: MONO, letterSpacing: "0.08em", textTransform: "uppercase",
-        background: "rgba(10,10,10,0.75)", color: ACCENT, borderRadius: 6, padding: "3px 8px" }}>{frame === 0 ? "start · tap to flip" : "finish · tap to flip"}</span>
-    </div>
-  );
-}
-
-function Bar({ pct, color = ACCENT }) {
-  return (
-    <div style={{ height: 6, background: "#222", borderRadius: 3, overflow: "hidden", marginTop: 8 }}>
-      <div style={{ height: "100%", width: `${Math.max(0, Math.min(100, pct))}%`, background: color, transition: "width 0.4s" }} />
+    <div style={{ height: h, background: bg, borderRadius: h, overflow: "hidden" }}>
+      <div style={{ height: "100%", width: `${clamp(pct, 0, 100)}%`, background: color, borderRadius: h, transition: "width 0.4s" }} />
     </div>
   );
 }
@@ -505,19 +641,168 @@ function WeightChart({ weights, p }) {
   const pts = [...weights].sort((a, b) => (a.date < b.date ? -1 : 1));
   const all = [p.startWeight, p.goalWeight, ...pts.map((w) => w.kg)];
   const hi = Math.ceil(Math.max(...all) + 1), lo = Math.floor(Math.min(...all) - 1);
-  const x = (d) => pad + (Math.max(0, Math.min(total, daysBetween(p.startDate, d))) / total) * (W - pad * 2);
+  const x = (d) => pad + (clamp(daysBetween(p.startDate, d), 0, total) / total) * (W - pad * 2);
   const y = (kg) => pad / 2 + ((hi - kg) / (hi - lo)) * (H - pad);
-  const line = pts.map((w) => `${x(w.date)},${y(w.kg)}`).join(" ");
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }} role="img" aria-label="Weight trend against the target line">
-      <line x1={x(p.startDate)} y1={y(p.startWeight)} x2={x(p.targetDate)} y2={y(p.goalWeight)} stroke="#444" strokeDasharray="4 4" strokeWidth="1.5" />
-      <text x={pad} y={H - 4} fill="#666" fontSize="9" fontFamily="monospace">{p.startDate}</text>
-      <text x={W - pad} y={H - 4} fill="#666" fontSize="9" fontFamily="monospace" textAnchor="end">{p.targetDate}</text>
-      <text x={4} y={y(hi) + 8} fill="#666" fontSize="9" fontFamily="monospace">{hi}kg</text>
-      <text x={4} y={y(lo)} fill="#666" fontSize="9" fontFamily="monospace">{lo}kg</text>
-      {pts.length > 1 && <polyline points={line} fill="none" stroke={ACCENT} strokeWidth="2" />}
-      {pts.map((w, i) => <circle key={i} cx={x(w.date)} cy={y(w.kg)} r="3" fill={ACCENT} />)}
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }} role="img" aria-label="Weight against the target line">
+      <line x1={x(p.startDate)} y1={y(p.startWeight)} x2={x(p.targetDate)} y2={y(p.goalWeight)} stroke="#CFCBC2" strokeDasharray="5 5" strokeWidth="2" />
+      <text x={pad} y={H - 4} fill={C.faint} fontSize="10">{shortDate(p.startDate)}</text>
+      <text x={W - pad} y={H - 4} fill={C.faint} fontSize="10" textAnchor="end">{shortDate(p.targetDate)}</text>
+      <text x={2} y={y(hi) + 8} fill={C.faint} fontSize="10">{hi}kg</text>
+      <text x={2} y={y(lo)} fill={C.faint} fontSize="10">{lo}kg</text>
+      {pts.length > 1 && <polyline points={pts.map((w) => `${x(w.date)},${y(w.kg)}`).join(" ")} fill="none" stroke={C.work} strokeWidth="2.5" strokeLinejoin="round" />}
+      {pts.map((w, i) => <circle key={i} cx={x(w.date)} cy={y(w.kg)} r="3.5" fill={C.work} />)}
     </svg>
+  );
+}
+
+const Icon = ({ d, size = 22 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{d}</svg>
+);
+const ICONS = {
+  today: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+  progress: <><path d="M4 19V5" /><path d="M4 19h16" /><path d="M8 15l3-4 3 2 4-6" /></>,
+  food: <><path d="M7 3v8a2 2 0 0 0 4 0V3" /><path d="M9 11v10" /><path d="M17 3c-2 2-2 6 0 8v10" /></>,
+  settings: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></>,
+};
+
+// ============================================================
+//  THE WORKOUT PLAYER: runs itself, only Pause
+// ============================================================
+function Player({ session, run, voice, onPatch, onFinish }) {
+  const [now, setNow] = useState(Date.now());
+  const [sheet, setSheet] = useState(null); // exercise name for the how-to sheet
+  const lastIdx = useRef(-1), lastSec = useRef(-1), halfSaid = useRef(-1);
+  const steps = session.steps, total = session.total;
+  const paused = run.pausedAt != null;
+  const elapsed = ((paused ? run.pausedAt : now) - run.startedAt - run.pausedMs + run.skipMs) / 1000;
+  let idx = steps.findIndex((s) => elapsed < s.start + s.dur);
+  if (idx === -1) idx = steps.length;
+  const step = steps[idx];
+  const left = step ? step.start + step.dur - elapsed : 0;
+
+  useEffect(() => {
+    if (paused) return;
+    const id = setInterval(() => setNow(Date.now()), 200);
+    const onVis = () => { if (!document.hidden) setNow(Date.now()); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
+  }, [paused]);
+
+  // keep the screen on while training
+  useEffect(() => {
+    let lock = null, alive = true;
+    const get = async () => { try { if (!paused && navigator.wakeLock && !document.hidden) lock = await navigator.wakeLock.request("screen"); } catch { /* ignore */ } };
+    get();
+    const onVis = () => { if (alive && !document.hidden) get(); };
+    document.addEventListener("visibilitychange", onVis);
+    return () => { alive = false; document.removeEventListener("visibilitychange", onVis); try { lock && lock.release(); } catch { /* ignore */ } };
+  }, [paused]);
+
+  // finished
+  useEffect(() => { if (idx >= steps.length) { if (voice) say("Workout complete. Great work."); onFinish(); } }, [idx]); // eslint-disable-line
+
+  // coaching: voice on each change, beeps in the last 3 seconds
+  useEffect(() => {
+    if (!step || paused || document.hidden) return;
+    if (idx !== lastIdx.current) {
+      lastIdx.current = idx;
+      if (voice) {
+        if (step.kind === "ready") say(`Get ready. First up, ${step.next.label}. ${step.next.target}.`);
+        else if (step.kind === "work") say(`${step.sets > 1 ? `Set ${step.set} of ${step.sets}. ` : ""}${step.label}. ${step.target}.`);
+        else if (step.next) say(`Rest, ${Math.round(step.dur)} seconds. ${step.between ? "Next up" : "Then"}, ${step.next.label}.`);
+      }
+    }
+    const sec = Math.ceil(left);
+    if (sec !== lastSec.current) {
+      lastSec.current = sec;
+      if (sec <= 3 && sec >= 1) beep(sec === 1 ? 1100 : 880);
+      if (step.kind === "rest" && sec === 10 && step.dur >= 30 && voice) say("10 seconds.");
+    }
+    if (step.sides && halfSaid.current !== idx && left <= step.dur / 2) { halfSaid.current = idx; if (voice) say("Switch sides."); beep(660, 200); }
+  });
+
+  if (!step) return <div style={{ minHeight: "100vh", background: C.ink }} />;
+
+  const shown = step.kind === "work" ? step : step.next;
+  const bg = step.kind === "work" ? C.work : step.kind === "rest" ? C.rest : C.ready;
+  const exKeys = [...new Set(steps.filter((s) => s.kind === "work").map((s) => `${s.bi}-${s.ii}`))];
+  const exNow = shown ? exKeys.indexOf(`${shown.bi}-${shown.ii}`) + 1 : exKeys.length;
+  const pct = (elapsed / total) * 100;
+
+  const pause = () => onPatch({ pausedAt: Date.now() });
+  const resume = () => { unlockAudio(); onPatch({ pausedMs: run.pausedMs + (Date.now() - run.pausedAt), pausedAt: null }); };
+  const skip = () => {
+    const extra = Math.max(0, left) * 1000;
+    const skipped = step.kind === "work" ? [...(run.skipped || []), idx] : run.skipped || [];
+    onPatch({ skipMs: run.skipMs + extra + 50, skipped, pausedMs: run.pausedMs + (Date.now() - run.pausedAt), pausedAt: null });
+  };
+  const end = () => onFinish(idx);
+
+  const reelKey = shown && ((EX[shown.label] || [])[2] || shown.reel);
+
+  return (
+    <div style={{ position: "fixed", inset: 0, background: bg, color: "#fff", fontFamily: FONT, display: "flex", flexDirection: "column", transition: "background 0.4s", overflow: "hidden" }}>
+      <div style={{ maxWidth: 560, width: "100%", margin: "0 auto", flex: 1, display: "flex", flexDirection: "column", padding: "max(14px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
+        {/* top: progress */}
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, fontWeight: 700, opacity: 0.9 }}>
+          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", marginRight: 10 }}>{step.block}</span>
+          <span style={{ whiteSpace: "nowrap" }}>{clock(total - elapsed)} left</span>
+        </div>
+        <div style={{ marginTop: 8 }}><Bar pct={pct} color="#fff" bg="rgba(255,255,255,0.25)" h={6} /></div>
+        <div style={{ fontSize: 12, fontWeight: 600, opacity: 0.8, marginTop: 6 }}>Exercise {exNow} of {exKeys.length}</div>
+
+        {/* state label */}
+        <div style={{ fontSize: 15, fontWeight: 800, letterSpacing: "0.12em", marginTop: 14, opacity: 0.95 }}>
+          {step.kind === "work" ? (step.sets > 1 ? `SET ${step.set} OF ${step.sets}` : step.rounds > 1 ? `ROUND ${step.round} OF ${step.rounds}` : "GO") : step.kind === "rest" ? "REST" : "GET READY"}
+        </div>
+
+        {/* the exercise */}
+        {shown && (
+          <div style={{ marginTop: 10, background: "#fff", borderRadius: 22, padding: 8, position: "relative" }}>
+            <Photo name={shown.label} h="min(30vh, 240px)" radius={16} label={step.kind === "work" ? null : "UP NEXT"} />
+            {reelKey && (
+              <button onClick={() => setSheet(shown)} style={{ position: "absolute", right: 16, bottom: 16, background: C.ink, color: "#fff", border: "none", borderRadius: 999, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>▶ Watch the reel</button>
+            )}
+          </div>
+        )}
+        {shown && (
+          <div style={{ marginTop: 14 }}>
+            <div style={{ fontSize: "clamp(24px, 7vw, 32px)", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>{shown.label}</div>
+            <div style={{ fontSize: 18, fontWeight: 700, marginTop: 6, opacity: 0.95 }}>{step.kind !== "work" && shown.sets > 1 ? `Set ${shown.set} of ${shown.sets} · ` : ""}{step.kind !== "work" && shown.rounds > 1 && shown.ii === 0 ? `Round ${shown.round} of ${shown.rounds} · ` : ""}{shown.target}</div>
+            <div style={{ fontSize: 14, marginTop: 8, opacity: 0.88, lineHeight: 1.45 }}>{(EX[shown.label] || [""])[0]}</div>
+          </div>
+        )}
+
+        {/* timer */}
+        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 90 }}>
+          <div style={{ fontSize: "clamp(64px, 20vw, 104px)", fontWeight: 800, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.04em", lineHeight: 1 }}>{clock(left)}</div>
+        </div>
+
+        {/* the only button */}
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <button onClick={pause} aria-label="Pause" style={{ width: 78, height: 78, borderRadius: "50%", border: "none", background: "#fff", color: bg, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 6px 20px rgba(0,0,0,0.18)" }}>
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1.5" /><rect x="14" y="4" width="4" height="16" rx="1.5" /></svg>
+          </button>
+        </div>
+      </div>
+
+      {/* paused */}
+      {paused && (
+        <div style={{ position: "absolute", inset: 0, background: "rgba(16,18,22,0.92)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <div style={{ width: "100%", maxWidth: 420, textAlign: "center" }}>
+            <div style={{ fontSize: 30, fontWeight: 800 }}>Paused</div>
+            <div style={{ fontSize: 15, opacity: 0.75, marginTop: 6 }}>{clock(left)} left on {step.kind === "rest" ? "this rest" : shown ? shown.label : "this step"}</div>
+            <button onClick={resume} style={{ ...bigBtn(C.work), marginTop: 26 }}>Resume</button>
+            {shown && <button onClick={() => setSheet(shown)} style={{ ...bigBtn("rgba(255,255,255,0.12)"), marginTop: 10, fontSize: 15 }}>How to do {shown.label}</button>}
+            <button onClick={skip} style={{ ...bigBtn("rgba(255,255,255,0.12)"), marginTop: 10, fontSize: 15 }}>{step.kind === "rest" ? "Skip the rest" : "Skip this exercise"}</button>
+            <button onClick={end} style={{ background: "none", border: "none", color: "rgba(255,255,255,0.6)", fontSize: 14, marginTop: 20, cursor: "pointer", fontFamily: FONT }}>End workout early</button>
+          </div>
+        </div>
+      )}
+
+      {sheet && <div style={{ color: C.ink }}><HowTo name={sheet.label} detail={sheet.target} blockReel={sheet.reel} onClose={() => setSheet(null)} zIndex={80} /></div>}
+    </div>
   );
 }
 
@@ -527,31 +812,27 @@ function WeightChart({ weights, p }) {
 const freshState = () => {
   const today = localDate();
   return {
-    profile: { age: null, heightCm: 175, sex: "male", startWeight: 87, goalWeight: 77, startDate: today, targetDate: addMonths(today, 4), length: 60 },
-    weights: [{ date: today, kg: 87 }],
-    log: [], habits: {}, tests: [], deloadNext: false,
+    profile: { age: null, heightCm: 175, sex: "male", startWeight: 87, goalWeight: 77, startDate: today, targetDate: addMonths(today, 4), length: 60, voice: true },
+    weights: [{ date: today, kg: 87 }], log: [], habits: {}, tests: [], deloadNext: false, run: null,
   };
 };
 
 export default function App() {
   const [st, setSt] = useState(null);
   const [screen, setScreen] = useState("today");
-  const [pick, setPick] = useState(null);          // { dayKey, variant, length }
-  const [itemLog, setItemLog] = useState({});
-  const [feel, setFeel] = useState(null);
-  const [niggle, setNiggle] = useState(null);
-  const [notes, setNotes] = useState("");
-  const [cals, setCals] = useState("");
+  const [pick, setPick] = useState(null); // { dayKey, length }
+  const [howto, setHowto] = useState(null);
   const [viewLog, setViewLog] = useState(null);
   const [wInput, setWInput] = useState("");
   const [testDraft, setTestDraft] = useState({});
-  const [showPrinciples, setShowPrinciples] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [done, setDone] = useState({ feel: null, niggle: null, cals: "", notes: "", kg: {} });
 
-  useEffect(() => { setSt(storage.get(KEY) || freshState()); }, []);
-  const save = useCallback((updater) => setSt((s) => { const n = typeof updater === "function" ? updater(s) : updater; storage.set(KEY, n); return n; }), []);
+  useEffect(() => { const s = storage.get(KEY); setSt(s ? { run: null, ...s, profile: { voice: true, ...s.profile } } : freshState()); }, []);
+  const save = useCallback((u) => setSt((s) => { const n = typeof u === "function" ? u(s) : u; storage.set(KEY, n); return n; }), []);
+  const go = (s) => { setScreen(s); window.scrollTo({ top: 0 }); };
 
-  if (!st) return <div style={{ background: "#0a0a0a", minHeight: "100vh" }} />;
+  if (!st) return <div style={{ background: C.bg, minHeight: "100vh" }} />;
 
   const today = localDate();
   const p = st.profile;
@@ -561,31 +842,124 @@ export default function App() {
   const totalWeeks = Math.max(1, Math.ceil(daysBetween(p.startDate, p.targetDate) / 7));
   const phase = phaseOf(week);
   const lighterWeek = week % 4 === 0;
-  const autoVariant = (week - 1) % 3;
+  const variant = (week - 1) % 3;
   const todayKey = SCHEDULE[parseDate(today).getDay()];
-  const cur = pick || { dayKey: todayKey, variant: autoVariant, length: p.length || 60 };
+  const cur = { dayKey: todayKey, length: p.length || 60, ...pick };
   const lighter = lighterWeek || st.deloadNext;
-  const session = buildSession(cur.dayKey, week, cur.variant, cur.length, lighter);
+  const session = planSession(cur.dayKey, week, variant, cur.length, lighter);
   const isTrain = session.kind === "train";
-  const burnTarget = isTrain ? plan.burnTrain : plan.burnRecover;
   const ws = weekStartOf(today);
   const weekCals = st.log.filter((l) => l.date >= ws).reduce((a, l) => a + (Number(l.calories) || 0), 0);
   const todayCals = st.log.filter((l) => l.date === today).reduce((a, l) => a + (Number(l.calories) || 0), 0);
   const habits = st.habits[today] || {};
   const lostSoFar = Math.max(0, p.startWeight - kg);
+  const todaysKind = DAYS[todayKey].kind;
+  const burnTarget = todaysKind === "train" ? plan.burnTrain : plan.burnRecover;
 
-  const page = { background: "radial-gradient(circle at 30% 0%, #181818 0%, #0a0a0a 55%)", minHeight: "100vh", color: "#e5e5e5",
-    padding: "24px 16px 110px", fontFamily: SANS };
-  const wrap = { maxWidth: 640, margin: "0 auto" };
-  const font = <style>{`@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap');`}</style>;
-  const go = (s) => { setScreen(s); window.scrollTo({ top: 0 }); };
+  const page = { background: C.bg, minHeight: "100vh", color: C.ink, fontFamily: FONT, padding: "max(20px, env(safe-area-inset-top)) 16px 110px" };
+  const wrap = { maxWidth: 560, margin: "0 auto" };
+
+  // ---------------- WORKOUT RUNNING ----------------
+  if (st.run && !st.run.finished) {
+    const r = st.run;
+    const rs = planSession(r.dayKey, r.week, r.variant, r.length, r.lighter);
+    return (
+      <Player session={rs} run={r} voice={p.voice !== false}
+        onPatch={(patch) => save((s) => ({ ...s, run: { ...s.run, ...patch } }))}
+        onFinish={(endIdx) => save((s) => ({ ...s, run: { ...s.run, finished: true, endIdx: typeof endIdx === "number" ? endIdx : rs.steps.length, endedAt: Date.now() } }))} />
+    );
+  }
+
+  // ---------------- WORKOUT DONE: check-in ----------------
+  if (st.run && st.run.finished) {
+    const r = st.run;
+    const rs = planSession(r.dayKey, r.week, r.variant, r.length, r.lighter);
+    const skipped = new Set(r.skipped || []);
+    const status = {};
+    rs.steps.forEach((s, i) => {
+      if (s.kind !== "work") return;
+      const k = `${s.bi}-${s.ii}`;
+      const ok = i < r.endIdx && !skipped.has(i);
+      status[k] = status[k] || { did: 0, all: 0 };
+      status[k].all++; if (ok) status[k].did++;
+    });
+    const items = Object.values(status);
+    const fullDone = items.filter((x) => x.did === x.all).length;
+    const minutes = Math.round((Math.min(r.endedAt, Date.now()) - r.startedAt - r.pausedMs) / 60000);
+    const weighted = [];
+    rs.blocks.forEach((b, bi) => b.items.forEach((it, ii) => { if (/kg/.test(it.detail || "")) weighted.push({ k: `${bi}-${ii}`, label: it.label, detail: it.detail }); }));
+    const seen = new Set();
+    const weightedUnique = weighted.filter((w) => (seen.has(w.label) ? false : (seen.add(w.label), true)));
+    const ready = done.feel && done.niggle;
+    const submit = () => {
+      const actuals = {};
+      Object.entries(status).forEach(([k, v]) => { actuals[k] = { done: v.did === 0 ? "incomplete" : "complete", value: v.did > 0 && v.did < v.all ? `${v.did} of ${v.all} sets` : "" }; });
+      weighted.forEach((w) => { const v = done.kg[w.label]; if (v) actuals[w.k] = { ...(actuals[w.k] || {}), value: `${v}kg` }; });
+      const snapshot = rs.blocks.map((b) => ({ name: b.name, items: b.items.map((it) => ({ label: it.label, detail: it.detail || "" })) }));
+      const problem = done.feel === "brutal" || done.niggle === "tweaked";
+      save((s) => ({
+        ...s, run: null,
+        deloadNext: problem ? true : rs.kind === "train" ? false : s.deloadNext,
+        log: [...s.log, { date: today, key: rs.key, title: rs.title, kind: rs.kind, variant: r.variant, length: r.length, minutes,
+          feel: done.feel, niggle: done.niggle, notes: done.notes, calories: Number(done.cals) || 0, actuals, blocks: snapshot }].slice(-300),
+      }));
+      setDone({ feel: null, niggle: null, cals: "", notes: "", kg: {} }); setPick(null); go("today");
+    };
+    const Choice = ({ q, opts, val, set }) => (
+      <div style={{ marginBottom: 20 }}>
+        <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>{q}</div>
+        <div style={{ display: "flex", gap: 8 }}>
+          {opts.map((o) => <button key={o.v} onClick={() => set(o.v)} style={{ flex: 1, padding: "14px 6px", borderRadius: 14, cursor: "pointer", fontSize: 14, fontWeight: 700, fontFamily: FONT,
+            border: val === o.v ? `2px solid ${o.c}` : `1px solid ${C.line}`, background: val === o.v ? `${o.c}14` : C.card, color: val === o.v ? o.c : C.ink }}>{o.label}</button>)}
+        </div>
+      </div>
+    );
+    return (
+      <div style={page}><div style={wrap}>
+        <div style={{ textAlign: "center", padding: "18px 0 8px" }}>
+          <div style={{ fontSize: 54 }}>🔥</div>
+          <h1 style={{ fontSize: 30, fontWeight: 800, margin: "6px 0 4px", letterSpacing: "-0.02em" }}>Workout done</h1>
+          <div style={{ fontSize: 15, color: C.sub }}>{rs.title} · {minutes} min · {fullDone} of {items.length} exercises done in full</div>
+        </div>
+        <div style={{ ...cardS, marginTop: 14 }}>
+          {weightedUnique.length > 0 && (
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Weight you used</div>
+              <div style={{ fontSize: 13, color: C.sub, marginBottom: 10 }}>Just the weight. Leave blank if it was what the plan said.</div>
+              {weightedUnique.map((w) => (
+                <div key={w.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "6px 0" }}>
+                  <span style={{ fontSize: 15 }}>{w.label} <span style={{ color: C.faint, fontSize: 13 }}>· plan {w.detail.split(" ·")[0]}</span></span>
+                  <input type="number" inputMode="decimal" value={done.kg[w.label] || ""} onChange={(e) => setDone((d) => ({ ...d, kg: { ...d.kg, [w.label]: e.target.value } }))} placeholder="kg" style={{ ...inpS, width: 80, textAlign: "center" }} />
+                </div>
+              ))}
+            </div>
+          )}
+          <Choice q="How did it feel?" val={done.feel} set={(v) => setDone((d) => ({ ...d, feel: v }))} opts={[{ v: "easy", label: "Too easy", c: C.rest }, { v: "right", label: "Just right", c: C.ready }, { v: "brutal", label: "Brutal", c: C.red }]} />
+          <Choice q="Any niggles?" val={done.niggle} set={(v) => setDone((d) => ({ ...d, niggle: v }))} opts={[{ v: "good", label: "All good", c: C.rest }, { v: "tweaked", label: "Tweaked something", c: C.red }]} />
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ fontSize: 16, fontWeight: 700 }}>Active calories</div>
+            <div style={{ fontSize: 13, color: C.sub, margin: "2px 0 10px" }}>From your Watch: Active, not Total.</div>
+            <input type="number" inputMode="numeric" value={done.cals} onChange={(e) => setDone((d) => ({ ...d, cals: e.target.value }))} placeholder="e.g. 520" style={{ ...inpS, width: 140 }} />
+          </div>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 10 }}>What worked? What didn't?</div>
+            <textarea value={done.notes} onChange={(e) => setDone((d) => ({ ...d, notes: e.target.value }))} rows={3} placeholder="Optional" style={{ ...inpS, width: "100%", lineHeight: 1.5, resize: "vertical" }} />
+          </div>
+        </div>
+        {(done.feel === "brutal" || done.niggle === "tweaked") && <p style={{ textAlign: "center", color: C.amber, fontSize: 14, margin: "0 0 12px" }}>Next session will be one set lighter everywhere.</p>}
+        <button disabled={!ready} onClick={submit} style={{ ...bigBtn(ready ? C.ink : "#D9D6CF"), cursor: ready ? "pointer" : "not-allowed" }}>Save workout</button>
+      </div></div>
+    );
+  }
 
   const nav = (
-    <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, background: "rgba(10,10,10,0.96)", borderTop: "1px solid #1f1f1f", zIndex: 10 }}>
+    <div style={{ position: "fixed", left: 0, right: 0, bottom: 0, background: "rgba(255,255,255,0.94)", backdropFilter: "blur(12px)", borderTop: `1px solid ${C.line}`, zIndex: 10, paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div style={{ ...wrap, display: "flex" }}>
         {[["today", "Today"], ["progress", "Progress"], ["food", "Food"], ["settings", "Settings"]].map(([k, t]) => (
-          <button key={k} onClick={() => go(k)} style={{ flex: 1, padding: "14px 4px 18px", background: "none", border: "none", cursor: "pointer",
-            color: screen === k ? ACCENT : "#777", fontFamily: MONO, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em" }}>{t}</button>
+          <button key={k} onClick={() => go(k)} style={{ flex: 1, padding: "10px 4px 12px", background: "none", border: "none", cursor: "pointer", fontFamily: FONT,
+            color: screen === k ? C.work : C.faint, display: "flex", flexDirection: "column", alignItems: "center", gap: 3, fontSize: 11, fontWeight: 700 }}>
+            <Icon d={ICONS[k]} />{t}
+          </button>
         ))}
       </div>
     </div>
@@ -598,223 +972,156 @@ export default function App() {
     save((s) => ({ ...s, weights: [...s.weights.filter((w) => w.date !== today), { date: today, kg: Math.round(v * 10) / 10 }] }));
     setWInput("");
   };
+  const start = () => {
+    unlockAudio();
+    if (p.voice !== false) say("Let's go.");
+    save((s) => ({ ...s, run: { dayKey: cur.dayKey, week, variant, length: cur.length, lighter, startedAt: Date.now(), pausedAt: null, pausedMs: 0, skipMs: 0, skipped: [] } }));
+  };
 
   // ---------------- TODAY ----------------
   if (screen === "today") {
+    const hour = new Date().getHours();
+    const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+    const days = Array.from({ length: 7 }, (_, i) => addDays(ws, i));
+    const selDate = days.find((d) => SCHEDULE[parseDate(d).getDay()] === cur.dayKey) || today;
+    const heroBg = isTrain ? `linear-gradient(145deg, ${C.work} 0%, #FF8A3D 100%)` : `linear-gradient(145deg, ${C.recover} 0%, #34C38F 100%)`;
+    const mins = Math.round(session.total / 60);
+    const tags = [...new Set(session.blocks.map((b) => b.tag))];
+    const habitList = [["hang", "Dead hang", "2 x 30-60 seconds"], ["hips", "Hip routine", "the warm-up counts"], ["steps", "10,000 steps", "the easy calorie burner"]];
+    if (todaysKind === "recover") habitList.unshift(["walk", "Easy walk", DAYS[todayKey].walk]);
     return (
-      <div style={page}>{font}<div style={wrap}>
-        <div style={{ ...lab, color: "#666" }}>{prettyDate(today)}</div>
-        <h1 style={{ fontSize: 34, fontWeight: 700, margin: "4px 0 2px", color: "#fff", letterSpacing: "-0.03em" }}>{isTrain ? "TRAIN" : "RECOVER"}</h1>
-        <p style={{ color: "#888", fontSize: 13, margin: "0 0 18px", fontFamily: MONO }}>
-          Week {week} of {totalWeeks} · {PHASES[phase]}{lighterWeek ? " · lighter week" : ""}
-        </p>
+      <div style={page}><div style={wrap}>
+        <div style={{ fontSize: 14, color: C.sub, fontWeight: 600 }}>{prettyDate(today)}</div>
+        <h1 style={{ fontSize: 32, fontWeight: 800, margin: "2px 0 2px", letterSpacing: "-0.03em" }}>{hello}</h1>
+        <div style={{ fontSize: 14, color: C.sub, marginBottom: 16 }}>Week {week} of {totalWeeks} · {PHASES[phase]}{lighterWeek ? " · lighter week" : ""}</div>
 
-        {/* today's session */}
-        <div style={{ border: `1px solid ${isTrain ? ACCENT : BLUE}`, borderRadius: 16, padding: 18, marginBottom: 14, background: isTrain ? "rgba(212,255,63,0.04)" : "rgba(125,154,255,0.05)" }}>
-          <div style={{ ...lab, color: isTrain ? ACCENT : BLUE }}>{isTrain ? "Training" : "Light recovery"} · ~{session.est} min</div>
-          <div style={{ fontSize: 21, fontWeight: 700, color: "#fff", marginTop: 6 }}>{session.title}</div>
-          <div style={{ fontSize: 13, color: "#aaa", marginTop: 6, lineHeight: 1.5 }}>{session.focus}</div>
-          {st.deloadNext && <div style={{ fontSize: 12, color: AMBER, marginTop: 8 }}>⚑ Backing off today: you flagged a rough one last time. One less set everywhere.</div>}
-          {isTrain && (
-            <>
-              <div style={{ ...lab, marginTop: 14, marginBottom: 8 }}>Version (changes weekly)</div>
-              <div style={{ display: "flex", gap: 8 }}>
-                {[0, 1, 2].map((i) => <button key={i} onClick={() => setPick({ ...cur, variant: i })} style={chip(cur.variant === i)}>{"ABC"[i]}{i === autoVariant ? " · this week" : ""}</button>)}
-              </div>
-              <div style={{ ...lab, marginTop: 14, marginBottom: 8 }}>Time</div>
-              <div style={{ display: "flex", gap: 8 }}>
-                {[45, 60].map((m) => <button key={m} onClick={() => setPick({ ...cur, length: m })} style={chip(cur.length === m)}>{m} min</button>)}
-              </div>
-            </>
-          )}
-          <div style={{ ...lab, marginTop: 14, marginBottom: 8 }}>Swap session</div>
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {DAY_ORDER.map((k) => (
-              <button key={k} onClick={() => setPick({ ...cur, dayKey: k })} style={{ ...chip(cur.dayKey === k, DAYS[k].kind === "train" ? ACCENT : BLUE), padding: "6px 10px", fontSize: 11 }}>
-                {DAY_SHORT[k]}{k === todayKey ? " (today)" : ""}
+        {/* the week */}
+        <div style={{ display: "flex", gap: 6, marginBottom: 16 }}>
+          {days.map((d) => {
+            const k = SCHEDULE[parseDate(d).getDay()];
+            const sel = d === selDate, isToday = d === today, logged = st.log.some((l) => l.date === d);
+            return (
+              <button key={d} onClick={() => setPick((x) => ({ ...x, dayKey: k }))} style={{ flex: 1, padding: "8px 0 7px", borderRadius: 14, cursor: "pointer", fontFamily: FONT,
+                border: isToday && !sel ? `2px solid ${C.work}` : "2px solid transparent", background: sel ? C.ink : C.card, color: sel ? "#fff" : C.ink }}>
+                <div style={{ fontSize: 11, fontWeight: 700, opacity: 0.7 }}>{parseDate(d).toLocaleDateString(undefined, { weekday: "narrow" })}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, marginTop: 1 }}>{parseDate(d).getDate()}</div>
+                <div style={{ height: 6, display: "flex", justifyContent: "center", marginTop: 3 }}>
+                  {logged ? <span style={{ width: 6, height: 6, borderRadius: 3, background: C.rest }} /> : <span style={{ width: 6, height: 6, borderRadius: 3, background: DAYS[k].kind === "train" ? (sel ? "rgba(255,255,255,0.35)" : "#E2DFD8") : "transparent", border: DAYS[k].kind === "train" ? "none" : `1.5px solid ${sel ? "rgba(255,255,255,0.5)" : "#D6D3CB"}`, boxSizing: "border-box" }} />}
+                </div>
               </button>
-            ))}
+            );
+          })}
+        </div>
+
+        {/* hero: today's session */}
+        <div style={{ background: heroBg, borderRadius: 26, padding: 20, color: "#fff", marginBottom: 14, boxShadow: "0 10px 30px rgba(255,90,31,0.18)" }}>
+          <div style={{ fontSize: 13, fontWeight: 800, letterSpacing: "0.08em", opacity: 0.92 }}>
+            {selDate === today ? "TODAY" : shortDate(selDate).toUpperCase()} · {isTrain ? "TRAINING" : "LIGHT RECOVERY"} · {mins} MIN
           </div>
-          <button onClick={() => { setItemLog({}); setFeel(null); setNiggle(null); setNotes(""); setCals(""); go("session"); }} style={{ ...btn(true), marginTop: 16 }}>
-            Start {isTrain ? "session" : "recovery"}
+          <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", marginTop: 6, lineHeight: 1.1 }}>{session.title}</div>
+          <div style={{ fontSize: 15, marginTop: 8, opacity: 0.95, lineHeight: 1.45 }}>{session.focus}</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 12 }}>
+            {tags.map((t) => <span key={t} style={{ background: "rgba(255,255,255,0.2)", borderRadius: 999, padding: "5px 11px", fontSize: 12, fontWeight: 700 }}>{t}</span>)}
+          </div>
+          {session.walk && <div style={{ fontSize: 14, marginTop: 12, fontWeight: 600 }}>Plus: {session.walk} (any time in the day)</div>}
+          {st.deloadNext && <div style={{ background: "rgba(0,0,0,0.15)", borderRadius: 12, padding: "9px 12px", fontSize: 13, marginTop: 12, fontWeight: 600 }}>Easier today: you said last time was rough, so it's one set lighter.</div>}
+          {isTrain && (
+            <div style={{ display: "flex", gap: 4, background: "rgba(0,0,0,0.14)", borderRadius: 14, padding: 4, marginTop: 14 }}>
+              {[45, 60].map((m) => <button key={m} onClick={() => setPick((x) => ({ ...x, length: m }))} style={seg(cur.length === m)}>{m} min</button>)}
+            </div>
+          )}
+          <button onClick={start} style={{ ...bigBtn("#fff", C.ink), marginTop: 14, display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15a1 1 0 0 0 1.5.87l12-7.5a1 1 0 0 0 0-1.74l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
+            Start workout
           </button>
+          <div style={{ fontSize: 12, textAlign: "center", marginTop: 10, opacity: 0.9 }}>On your Watch, start "{session.watch}"</div>
         </div>
 
-        {/* today's targets */}
-        <div style={card}>
-          <div style={lab}>Today's targets</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 10 }}>
-            <div>
-              <div style={{ fontSize: 12, color: "#888" }}>Burn (Watch Active)</div>
-              <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "#fff" }}>{fmtN(todayCals)}<span style={{ fontSize: 13, color: "#666" }}> / {fmtN(burnTarget)}</span></div>
-              <Bar pct={(todayCals / burnTarget) * 100} />
-            </div>
-            <div>
-              <div style={{ fontSize: 12, color: "#888" }}>Eat</div>
-              <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "#fff" }}>~{fmtN(plan.eat)}<span style={{ fontSize: 13, color: "#666" }}> kcal</span></div>
-              <div style={{ fontSize: 12, color: ACCENT, fontFamily: MONO, marginTop: 6 }}>{plan.protein}g+ protein</div>
-            </div>
+        {/* what you'll do */}
+        <div style={{ ...cardS, padding: "16px 16px 6px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <div style={{ fontSize: 19, fontWeight: 800 }}>What you'll do</div>
+            <div style={{ fontSize: 12, color: C.faint }}>tap any move to see it</div>
           </div>
-          {plan.ageMissing && <div style={{ fontSize: 12, color: AMBER, marginTop: 12 }}>Add your age in Settings to sharpen these numbers.</div>}
+          {session.blocks.map((b, bi) => (
+            <div key={bi} style={{ marginTop: 14 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, color: C.work, letterSpacing: "0.04em" }}>{b.name.toUpperCase()}</div>
+                {b.rounds > 1 && <div style={{ fontSize: 12, color: C.sub, fontWeight: 700, whiteSpace: "nowrap" }}>{b.rounds} rounds</div>}
+              </div>
+              {b.note && <div style={{ fontSize: 13, color: C.sub, marginTop: 3, lineHeight: 1.4 }}>{b.note}</div>}
+              {b.items.map((it, ii) => {
+                const circuit = !!b.rounds;
+                const det = circuit || it.type === "time" ? it.detail : it.detail;
+                return (
+                  <button key={ii} onClick={() => setHowto({ name: it.label, detail: det, blockReel: b.reel })} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", background: "none", border: "none",
+                    padding: "9px 0", cursor: "pointer", textAlign: "left", fontFamily: FONT, borderBottom: ii === b.items.length - 1 ? "none" : `1px solid ${C.line}` }}>
+                    <Thumb name={it.label} />
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ display: "block", fontSize: 16, fontWeight: 700, color: C.ink }}>{it.label}</span>
+                      <span style={{ display: "block", fontSize: 13, color: C.sub, marginTop: 2 }}>{det}</span>
+                    </span>
+                    {(EX[it.label] || [])[2] && <span style={{ fontSize: 11, fontWeight: 800, color: C.work, background: C.soft, borderRadius: 8, padding: "3px 7px" }}>REEL</span>}
+                    <span style={{ color: C.faint, fontSize: 20 }}>›</span>
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </div>
 
-        {/* daily habits */}
-        <div style={card}>
-          <div style={lab}>Every day</div>
-          {[["hang", "Dead hang · 2 x 30-60s", "grip, spine, shoulders"], ["hips", "Hip routine · 10 min", "the session primer counts"], ["steps", "10,000 steps", "the easy calorie burner"]].map(([k, t, sub]) => (
-            <button key={k} onClick={() => toggleHabit(k)} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", background: "none", border: "none", padding: "10px 0", cursor: "pointer", textAlign: "left", borderTop: k === "hang" ? "none" : "1px solid #1c1c1c" }}>
-              <span style={{ width: 24, height: 24, borderRadius: 7, border: habits[k] ? "none" : "1.5px solid #333", background: habits[k] ? GREEN : "transparent", color: "#0a0a0a", fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{habits[k] ? "✓" : ""}</span>
+        {/* numbers */}
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10, marginBottom: 14 }}>
+          {[["Burn", fmtN(todayCals), `of ${fmtN(burnTarget)}`, (todayCals / burnTarget) * 100], ["Eat", `~${fmtN(plan.eat)}`, "kcal", null], ["Protein", `${plan.protein}g`, "or more", null]].map(([t, v, sub, pct]) => (
+            <div key={t} style={{ ...cardS, padding: 14, marginBottom: 0 }}>
+              <div style={{ fontSize: 12, color: C.sub, fontWeight: 700 }}>{t}</div>
+              <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4, letterSpacing: "-0.02em" }}>{v}</div>
+              <div style={{ fontSize: 12, color: C.faint, marginBottom: pct != null ? 8 : 0 }}>{sub}</div>
+              {pct != null && <Bar pct={pct} h={6} />}
+            </div>
+          ))}
+        </div>
+        {plan.ageMissing && <div style={{ fontSize: 13, color: C.amber, margin: "-4px 4px 14px" }}>Add your age in Settings to sharpen these numbers.</div>}
+
+        {/* every day */}
+        <div style={cardS}>
+          <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 6 }}>Every day</div>
+          {habitList.map(([k, t, sub], i) => (
+            <button key={k} onClick={() => toggleHabit(k)} style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", background: "none", border: "none", padding: "11px 0", cursor: "pointer", textAlign: "left", fontFamily: FONT, borderTop: i === 0 ? "none" : `1px solid ${C.line}` }}>
+              <span style={{ width: 28, height: 28, borderRadius: 9, border: habits[k] ? "none" : `2px solid #D6D3CB`, background: habits[k] ? C.rest : "transparent", color: "#fff", fontWeight: 800, fontSize: 15, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{habits[k] ? "✓" : ""}</span>
               <span>
-                <span style={{ display: "block", fontSize: 14, color: habits[k] ? "#888" : "#e5e5e5", fontFamily: SANS }}>{t}</span>
-                <span style={{ display: "block", fontSize: 11, color: "#666", fontFamily: MONO }}>{sub}</span>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 700, color: habits[k] ? C.faint : C.ink, textDecoration: habits[k] ? "line-through" : "none" }}>{t}</span>
+                <span style={{ display: "block", fontSize: 13, color: C.sub }}>{sub}</span>
               </span>
             </button>
           ))}
         </div>
 
-        {/* weekly burn */}
-        <div style={card}>
-          <div style={{ display: "flex", justifyContent: "space-between" }}><span style={lab}>Weekly burn (Mon-Sun)</span><span style={{ ...lab, color: "#666" }}>Active kcal</span></div>
-          <div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "#fff", marginTop: 8 }}>{fmtN(weekCals)}<span style={{ fontSize: 13, color: "#666" }}> / {fmtN(plan.weekly)}</span></div>
+        {/* week burn + weight */}
+        <div style={cardS}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+            <div style={{ fontSize: 19, fontWeight: 800 }}>This week's burn</div>
+            <div style={{ fontSize: 13, color: C.sub }}>Mon-Sun</div>
+          </div>
+          <div style={{ fontSize: 26, fontWeight: 800, margin: "8px 0", letterSpacing: "-0.02em" }}>{fmtN(weekCals)} <span style={{ fontSize: 15, color: C.faint, fontWeight: 600 }}>/ {fmtN(plan.weekly)} kcal</span></div>
           <Bar pct={(weekCals / plan.weekly) * 100} />
-          <div style={{ fontSize: 12, color: weekCals >= plan.weekly ? GREEN : "#888", marginTop: 8, fontFamily: MONO }}>
-            {weekCals >= plan.weekly ? "weekly target hit" : `${fmtN(plan.weekly - weekCals)} kcal to go this week`}
+          <div style={{ fontSize: 13, color: weekCals >= plan.weekly ? C.rest : C.sub, marginTop: 8 }}>{weekCals >= plan.weekly ? "Weekly target hit" : `${fmtN(plan.weekly - weekCals)} kcal to go`}</div>
+        </div>
+        <div style={cardS}>
+          <div style={{ fontSize: 19, fontWeight: 800 }}>Weight</div>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 10, margin: "8px 0", flexWrap: "wrap" }}>
+            <span style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em" }}>{kg}kg</span>
+            <span style={{ fontSize: 14, color: C.sub }}>goal {p.goalWeight}kg · {plan.toLose.toFixed(1)}kg to go</span>
           </div>
-        </div>
-
-        {/* weight */}
-        <div style={card}>
-          <div style={lab}>Weight</div>
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 8, flexWrap: "wrap" }}>
-            <span style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: "#fff" }}>{kg}kg</span>
-            <span style={{ fontFamily: MONO, fontSize: 13, color: "#888" }}>goal {p.goalWeight}kg · {plan.toLose.toFixed(1)}kg to go</span>
+          <Bar pct={(lostSoFar / Math.max(0.1, p.startWeight - p.goalWeight)) * 100} color={C.rest} />
+          <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+            <input type="number" inputMode="decimal" value={wInput} onChange={(e) => setWInput(e.target.value)} placeholder="Today's weight (kg)" style={{ ...inpS, flex: 1 }} />
+            <button onClick={logWeight} style={{ background: C.ink, color: "#fff", border: "none", borderRadius: 12, padding: "0 20px", fontWeight: 700, cursor: "pointer", fontSize: 15, fontFamily: FONT }}>Log</button>
           </div>
-          <Bar pct={(lostSoFar / Math.max(0.1, p.startWeight - p.goalWeight)) * 100} />
-          <div style={{ fontSize: 12, color: "#888", marginTop: 8, fontFamily: MONO }}>needed pace {plan.perWeek.toFixed(2)}kg a week · {plan.daysLeft} days left</div>
-          <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-            <input type="number" inputMode="decimal" value={wInput} onChange={(e) => setWInput(e.target.value)} placeholder="today's weight (kg)" style={{ ...inp, flex: 1 }} />
-            <button onClick={logWeight} style={{ background: ACCENT, color: "#0a0a0a", border: "none", borderRadius: 10, padding: "10px 16px", fontWeight: 700, cursor: "pointer" }}>log</button>
-          </div>
-        </div>
-
-        {/* principles */}
-        <div style={card}>
-          <button onClick={() => setShowPrinciples((x) => !x)} style={{ width: "100%", background: "none", border: "none", cursor: "pointer", display: "flex", justifyContent: "space-between", padding: 0 }}>
-            <span style={lab}>Training principles</span><span style={{ ...lab, color: "#666" }}>{showPrinciples ? "hide" : "show"}</span>
-          </button>
-          {showPrinciples && <ul style={{ margin: "12px 0 0", padding: 0, listStyle: "none" }}>
-            {PRINCIPLES.map((t, i) => <li key={i} style={{ fontSize: 13, color: "#cfcf9a", lineHeight: 1.45, padding: "4px 0 4px 16px", position: "relative" }}><span style={{ position: "absolute", left: 0, color: ACCENT }}>·</span>{t}</li>)}
-          </ul>}
-        </div>
-      </div>{nav}</div>
-    );
-  }
-
-  // ---------------- SESSION ----------------
-  if (screen === "session") {
-    const pill = (on, c) => ({ padding: "6px 13px", borderRadius: 999, cursor: "pointer", fontSize: 11, fontWeight: 700, fontFamily: MONO,
-      border: on ? "none" : "1px solid #2a2a2a", background: on ? c : "transparent", color: on ? "#0a0a0a" : "#888" });
-    return (
-      <div style={page}>{font}<div style={wrap}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <button onClick={() => go("today")} style={linkBtn}>‹ back to today</button>
-          <span style={{ fontFamily: MONO, fontSize: 12, color: "#666" }}>~ {session.est} min</span>
-        </div>
-        <div style={{ ...lab, color: isTrain ? ACCENT : BLUE, marginTop: 10 }}>
-          {isTrain ? `${PHASES[session.phase]} · version ${"ABC"[cur.variant]} · ${cur.length} min` : "Light recovery"}{session.lighter ? " · lighter" : ""}
-        </div>
-        <h1 style={{ fontSize: 25, fontWeight: 700, color: "#fff", margin: "4px 0 8px" }}>{session.title}</h1>
-        <div style={{ background: "#101010", borderLeft: `3px solid ${ACCENT}`, borderRadius: "0 8px 8px 0", padding: "10px 14px", marginBottom: 10, fontSize: 13, color: "#cfcf9a", lineHeight: 1.5 }}>{session.focus}</div>
-        <div style={{ fontSize: 12, color: BLUE, marginBottom: 16, fontFamily: MONO }}>⌚ start a "{session.watch}" workout on your Watch</div>
-
-        {session.blocks.map((block, bi) => (
-          <div key={bi} style={{ border: block.warmup ? "1px dashed #2e2e2e" : "1px solid #1f1f1f", borderRadius: 14, padding: 18, marginBottom: 14, background: block.warmup ? "#0d0d0d" : "#111" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-              <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", lineHeight: 1.3 }}>{block.name}</div>
-              {block.est ? <span style={{ fontFamily: MONO, fontSize: 11, color: "#666", whiteSpace: "nowrap" }}>{block.est}m</span> : null}
-            </div>
-            {block.note && <div style={{ fontSize: 12, color: "#888", marginTop: 4, lineHeight: 1.4 }}>{block.note}</div>}
-            {block.rounds && <div style={{ display: "inline-block", marginTop: 10, fontFamily: MONO, fontSize: 11, color: ACCENT, border: `1px solid ${ACCENT}33`, borderRadius: 6, padding: "2px 8px" }}>x {block.rounds} rounds</div>}
-            <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 14 }}>
-              {block.items.map((item, ii) => {
-                const [cue, img] = EX[item.label] || ["", ""];
-                const k = `${bi}-${ii}`;
-                const rec = itemLog[k] || {};
-                const setRec = (patch) => setItemLog((m) => ({ ...m, [k]: { ...m[k], ...patch } }));
-                const ph = item.type === "time" ? (item.detail && item.detail.includes("kg") ? "actual weight (kg)" : "note (optional)") : "actual reps / weight";
-                return (
-                  <div key={ii} style={{ borderTop: ii === 0 ? "none" : "1px solid #1c1c1c", paddingTop: ii === 0 ? 0 : 12 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                      <span style={{ fontSize: 15, color: "#e5e5e5", fontWeight: 500 }}>{item.label}</span>
-                      {item.detail && <span style={{ fontSize: 12, color: "#888", textAlign: "right", fontFamily: MONO }}>{item.detail}</span>}
-                    </div>
-                    {img ? <ExImg id={img} alt={item.label} /> : null}
-                    {cue && <div style={{ fontSize: 12, color: "#9a9a6a", marginTop: 4, lineHeight: 1.4 }}>{cue}</div>}
-                    {item.rest && <div style={{ fontSize: 11, color: BLUE, marginTop: 4, fontFamily: MONO }}>⏱ rest {item.rest}</div>}
-                    {item.type === "time" && <Timer seconds={item.seconds} />}
-                    {item.type === "manual" && <div style={{ marginTop: 4, fontSize: 12, color: "#666", fontStyle: "italic" }}>self-paced, use your phone timer</div>}
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-                      <button onClick={() => setRec({ done: rec.done === "complete" ? null : "complete" })} style={pill(rec.done === "complete", GREEN)}>done</button>
-                      <button onClick={() => setRec({ done: rec.done === "incomplete" ? null : "incomplete" })} style={pill(rec.done === "incomplete", RED)}>missed</button>
-                      <input value={rec.value || ""} onChange={(e) => setRec({ value: e.target.value })} placeholder={ph} style={{ ...inp, flex: 1, minWidth: 120, padding: "7px 10px", fontSize: 12 }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-        <button onClick={() => go("checkin")} style={btn(true)}>Finish</button>
-      </div></div>
-    );
-  }
-
-  // ---------------- CHECK-IN ----------------
-  if (screen === "checkin") {
-    const Group = ({ q, opts, val, set }) => (
-      <div style={{ marginBottom: 22 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 10 }}>{q}</div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {opts.map((o) => (
-            <button key={o.v} onClick={() => set(o.v)} style={{ flex: 1, minWidth: 90, padding: "12px 10px", borderRadius: 10, cursor: "pointer", fontSize: 13, fontWeight: 600,
-              border: val === o.v ? `1.5px solid ${o.c}` : "1px solid #262626", background: val === o.v ? `${o.c}18` : "#111", color: val === o.v ? o.c : "#aaa" }}>{o.label}</button>
-          ))}
         </div>
       </div>
-    );
-    const ready = feel && niggle;
-    const submit = () => {
-      const problem = feel === "brutal" || niggle === "tweaked";
-      const snapshot = session.blocks.map((b) => ({ name: b.name, items: b.items.map((it) => ({ label: it.label, detail: it.detail || "" })) }));
-      save((s) => ({
-        ...s,
-        deloadNext: problem ? true : session.kind === "train" ? false : s.deloadNext,
-        log: [...s.log, { date: today, key: session.key, title: session.title, kind: session.kind, variant: cur.variant, length: cur.length,
-          feel, niggle, notes, calories: Number(cals) || 0, actuals: itemLog, blocks: snapshot }].slice(-300),
-      }));
-      setPick(null); setItemLog({}); setFeel(null); setNiggle(null); setNotes(""); setCals("");
-      go("today");
-    };
-    return (
-      <div style={page}>{font}<div style={wrap}>
-        <button onClick={() => go("session")} style={{ ...linkBtn, marginBottom: 12 }}>‹ back to the session</button>
-        <h2 style={{ fontSize: 26, fontWeight: 700, color: "#fff", margin: "0 0 6px" }}>Done</h2>
-        <p style={{ color: "#888", fontSize: 13, marginBottom: 20, lineHeight: 1.5 }}>Quick check-in. This tunes your next session. Your answers stay put if you go back.</p>
-        <Group q="How did that feel?" val={feel} set={setFeel} opts={[{ v: "easy", label: "Too easy", c: GREEN }, { v: "right", label: "Just right", c: ACCENT }, { v: "brutal", label: "Brutal", c: RED }]} />
-        <Group q="Any niggles?" val={niggle} set={setNiggle} opts={[{ v: "good", label: "All good", c: GREEN }, { v: "tweaked", label: "Tweaked something", c: RED }]} />
-        <div style={{ marginBottom: 22 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 4 }}>Active calories</div>
-          <div style={{ fontSize: 12, color: "#777", marginBottom: 10 }}>From your Watch (Active, not Total). Counts toward today and the week.</div>
-          <input type="number" inputMode="numeric" value={cals} onChange={(e) => setCals(e.target.value)} placeholder="e.g. 520" style={{ ...inp, width: 140 }} />
-        </div>
-        <div style={{ marginBottom: 22 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: "#fff", marginBottom: 4 }}>What worked? What didn't?</div>
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={4} placeholder="optional notes"
-            style={{ ...inp, width: "100%", fontFamily: SANS, lineHeight: 1.5, resize: "vertical" }} />
-        </div>
-        <button disabled={!ready} onClick={submit} style={{ ...btn(ready), background: ready ? ACCENT : "#222", color: ready ? "#0a0a0a" : "#555", cursor: ready ? "pointer" : "not-allowed" }}>Save</button>
-        {(feel === "brutal" || niggle === "tweaked") && <p style={{ textAlign: "center", color: AMBER, fontSize: 12, marginTop: 14 }}>Your next session will back off: one less set everywhere.</p>}
-      </div></div>
+      {howto && <HowTo {...howto} onClose={() => setHowto(null)} />}
+      {nav}</div>
     );
   }
 
@@ -822,45 +1129,43 @@ export default function App() {
   if (screen === "progress") {
     const last = st.tests.slice(-1)[0];
     const score = last ? Object.values(last.results).filter(Boolean).length : null;
-    const feelC = { easy: GREEN, right: ACCENT, brutal: RED };
-    const weeks = [0, 1, 2, 3].map((i) => {
-      const d = parseDate(ws); d.setDate(d.getDate() - 7 * i); const from = localDate(d); const to = new Date(d); to.setDate(to.getDate() + 7);
-      return { from, total: st.log.filter((l) => l.date >= from && l.date < localDate(to)).reduce((a, l) => a + (Number(l.calories) || 0), 0) };
-    }).reverse();
+    const feelC = { easy: C.rest, right: C.ready, brutal: C.red };
+    const feelT = { easy: "Too easy", right: "Just right", brutal: "Brutal" };
+    const weeks = [3, 2, 1, 0].map((i) => { const from = addDays(ws, -7 * i), to = addDays(from, 7); return { from, total: st.log.filter((l) => l.date >= from && l.date < to).reduce((a, l) => a + (Number(l.calories) || 0), 0) }; });
     return (
-      <div style={page}>{font}<div style={wrap}>
-        <h2 style={{ fontSize: 26, fontWeight: 700, color: "#fff", margin: "0 0 16px" }}>Progress</h2>
-        <div style={card}>
-          <div style={lab}>Weight vs target line</div>
-          <div style={{ marginTop: 10 }}><WeightChart weights={st.weights} p={p} /></div>
-          <div style={{ fontSize: 12, color: "#888", marginTop: 8, fontFamily: MONO }}>{lostSoFar.toFixed(1)}kg down · {plan.toLose.toFixed(1)}kg to go</div>
+      <div style={page}><div style={wrap}>
+        <h1 style={{ fontSize: 32, fontWeight: 800, margin: "4px 0 16px", letterSpacing: "-0.03em" }}>Progress</h1>
+        <div style={cardS}>
+          <div style={{ fontSize: 19, fontWeight: 800 }}>Weight</div>
+          <div style={{ fontSize: 14, color: C.sub, margin: "2px 0 10px" }}>{lostSoFar.toFixed(1)}kg down · {plan.toLose.toFixed(1)}kg to go · dashed line is the target pace</div>
+          <WeightChart weights={st.weights} p={p} />
         </div>
-        <div style={card}>
-          <div style={lab}>Weekly burn · last 4 weeks</div>
+        <div style={cardS}>
+          <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 4 }}>Weekly burn</div>
           {weeks.map((w) => (
             <div key={w.from} style={{ marginTop: 10 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontFamily: MONO, color: "#aaa" }}><span>w/c {w.from}</span><span>{fmtN(w.total)} / {fmtN(plan.weekly)}</span></div>
-              <Bar pct={(w.total / plan.weekly) * 100} color={w.total >= plan.weekly ? GREEN : ACCENT} />
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: C.sub, marginBottom: 5 }}><span>Week of {shortDate(w.from)}</span><span>{fmtN(w.total)} / {fmtN(plan.weekly)}</span></div>
+              <Bar pct={(w.total / plan.weekly) * 100} color={w.total >= plan.weekly ? C.rest : C.work} />
             </div>
           ))}
         </div>
-        <div style={card}>
-          <div style={lab}>10 physical tests</div>
-          <div style={{ fontFamily: MONO, fontSize: 24, fontWeight: 700, color: "#fff", marginTop: 8 }}>{score == null ? "not taken yet" : `${score} / 10`}</div>
-          {last && <div style={{ fontSize: 12, color: "#888", fontFamily: MONO }}>last taken {last.date}</div>}
-          <button onClick={() => { setTestDraft(last ? { ...last.results } : {}); go("tests"); }} style={{ ...btn(false), marginTop: 12 }}>Take the tests (monthly)</button>
+        <div style={cardS}>
+          <div style={{ fontSize: 19, fontWeight: 800 }}>10 fitness tests</div>
+          <div style={{ fontSize: 30, fontWeight: 800, margin: "6px 0 2px" }}>{score == null ? "Not taken yet" : `${score} / 10`}</div>
+          {last && <div style={{ fontSize: 13, color: C.sub }}>Last taken {shortDate(last.date)}</div>}
+          <button onClick={() => { setTestDraft(last ? { ...last.results } : {}); go("tests"); }} style={{ ...ghostBtn, marginTop: 12 }}>Take the tests (once a month)</button>
         </div>
-        <div style={card}>
-          <div style={lab}>History · {st.log.length} sessions</div>
-          {st.log.length === 0 && <div style={{ fontSize: 13, color: "#777", marginTop: 10 }}>Your sessions will show here.</div>}
-          {[...st.log].reverse().slice(0, 20).map((l, i) => (
-            <button key={i} onClick={() => { setViewLog(l); go("detail"); }} style={{ display: "flex", justifyContent: "space-between", width: "100%", gap: 10, background: "none", border: "none",
-              borderTop: i === 0 ? "none" : "1px solid #1c1c1c", padding: "10px 0", cursor: "pointer", textAlign: "left" }}>
+        <div style={cardS}>
+          <div style={{ fontSize: 19, fontWeight: 800 }}>Past workouts</div>
+          {st.log.length === 0 && <div style={{ fontSize: 14, color: C.sub, marginTop: 8 }}>Your workouts will show here.</div>}
+          {[...st.log].reverse().slice(0, 30).map((l, i) => (
+            <button key={i} onClick={() => { setViewLog(l); go("detail"); }} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: 10, background: "none", border: "none",
+              borderTop: i === 0 ? "none" : `1px solid ${C.line}`, padding: "12px 0", cursor: "pointer", textAlign: "left", fontFamily: FONT }}>
               <span>
-                <span style={{ display: "block", fontSize: 13, color: "#ddd", fontWeight: 600, fontFamily: SANS }}>{l.title}</span>
-                <span style={{ display: "block", fontSize: 11, color: "#666", fontFamily: MONO }}>{l.date}{l.calories ? ` · ${l.calories} kcal` : ""}{l.niggle === "tweaked" ? " · niggle" : ""} ›</span>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 700, color: C.ink }}>{l.title}</span>
+                <span style={{ display: "block", fontSize: 13, color: C.sub }}>{shortDate(l.date)}{l.minutes ? ` · ${l.minutes} min` : ""}{l.calories ? ` · ${l.calories} kcal` : ""}{l.niggle === "tweaked" ? " · niggle" : ""}</span>
               </span>
-              <span style={{ fontSize: 11, fontWeight: 700, color: feelC[l.feel] || "#888", fontFamily: MONO }}>{l.feel}</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: feelC[l.feel] || C.sub, whiteSpace: "nowrap" }}>{feelT[l.feel] || ""} ›</span>
             </button>
           ))}
         </div>
@@ -868,26 +1173,26 @@ export default function App() {
     );
   }
 
-  // ---------------- HISTORY DETAIL ----------------
+  // ---------------- PAST WORKOUT ----------------
   if (screen === "detail" && viewLog) {
     const l = viewLog;
     return (
-      <div style={page}>{font}<div style={wrap}>
-        <button onClick={() => go("progress")} style={{ ...linkBtn, marginBottom: 14 }}>‹ back to progress</button>
-        <h2 style={{ fontSize: 23, fontWeight: 700, color: "#fff", margin: "0 0 6px" }}>{l.title}</h2>
-        <p style={{ color: "#888", fontSize: 12, fontFamily: MONO, marginBottom: 16 }}>{l.date} · {l.feel}{l.calories ? ` · ${l.calories} kcal` : ""}{l.niggle === "tweaked" ? " · niggle" : ""}</p>
-        {l.notes && <div style={{ ...card, color: "#cfcf9a", fontSize: 13, whiteSpace: "pre-wrap" }}>{l.notes}</div>}
+      <div style={page}><div style={wrap}>
+        <button onClick={() => go("progress")} style={{ background: "none", border: "none", color: C.work, fontSize: 15, fontWeight: 700, cursor: "pointer", padding: 0, fontFamily: FONT }}>‹ Progress</button>
+        <h1 style={{ fontSize: 28, fontWeight: 800, margin: "10px 0 4px", letterSpacing: "-0.02em" }}>{l.title}</h1>
+        <div style={{ fontSize: 14, color: C.sub, marginBottom: 16 }}>{prettyDate(l.date)}{l.minutes ? ` · ${l.minutes} min` : ""}{l.calories ? ` · ${l.calories} kcal` : ""}</div>
+        {l.notes && <div style={{ ...cardS, fontSize: 15, lineHeight: 1.5, whiteSpace: "pre-wrap" }}>{l.notes}</div>}
         {(l.blocks || []).map((b, bi) => (
-          <div key={bi} style={card}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "#fff", marginBottom: 8 }}>{b.name}</div>
+          <div key={bi} style={cardS}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: C.work, letterSpacing: "0.04em", marginBottom: 6 }}>{b.name.toUpperCase()}</div>
             {b.items.map((it, ii) => {
               const rec = (l.actuals || {})[`${bi}-${ii}`] || {};
               return (
-                <div key={ii} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "6px 0", borderTop: ii === 0 ? "none" : "1px solid #1c1c1c" }}>
-                  <span style={{ fontSize: 13, color: "#ddd" }}>{it.label} <span style={{ color: "#777", fontFamily: MONO, fontSize: 11 }}>{it.detail}</span>
-                    {rec.value && <span style={{ display: "block", color: "#9a9a6a", fontFamily: MONO, fontSize: 11 }}>actual: {rec.value}</span>}</span>
-                  <span style={{ fontSize: 10, fontFamily: MONO, fontWeight: 700, color: rec.done === "complete" ? GREEN : rec.done === "incomplete" ? RED : "#555" }}>
-                    {rec.done === "complete" ? "DONE" : rec.done === "incomplete" ? "MISSED" : "-"}</span>
+                <div key={ii} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "8px 0", borderTop: ii === 0 ? "none" : `1px solid ${C.line}` }}>
+                  <span style={{ fontSize: 15 }}>{it.label} <span style={{ color: C.faint, fontSize: 13 }}>{it.detail}</span>
+                    {rec.value && <span style={{ display: "block", color: C.sub, fontSize: 13 }}>{rec.value}</span>}</span>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: rec.done === "complete" ? C.rest : rec.done === "incomplete" ? C.red : C.faint, whiteSpace: "nowrap" }}>
+                    {rec.done === "complete" ? "Done" : rec.done === "incomplete" ? "Skipped" : ""}</span>
                 </div>
               );
             })}
@@ -901,20 +1206,21 @@ export default function App() {
   if (screen === "tests") {
     const passed = Object.values(testDraft).filter(Boolean).length;
     return (
-      <div style={page}>{font}<div style={wrap}>
-        <button onClick={() => go("progress")} style={{ ...linkBtn, marginBottom: 14 }}>‹ back to progress</button>
-        <h2 style={{ fontSize: 24, fontWeight: 700, color: "#fff", margin: "0 0 4px" }}>10 physical tests</h2>
-        <p style={{ color: "#888", fontSize: 13, marginBottom: 16, lineHeight: 1.5 }}>From your saves. Take them once a month, tick the ones you pass. Spread them over a few days, never all in one go.</p>
-        <div style={card}>
+      <div style={page}><div style={wrap}>
+        <button onClick={() => go("progress")} style={{ background: "none", border: "none", color: C.work, fontSize: 15, fontWeight: 700, cursor: "pointer", padding: 0, fontFamily: FONT }}>‹ Progress</button>
+        <h1 style={{ fontSize: 28, fontWeight: 800, margin: "10px 0 4px", letterSpacing: "-0.02em" }}>10 fitness tests</h1>
+        <p style={{ color: C.sub, fontSize: 15, margin: "0 0 14px", lineHeight: 1.5 }}>From your saves. Once a month, spread over a few days. Tick the ones you pass.</p>
+        <div style={cardS}>
           {TESTS.map((t, i) => (
-            <button key={i} onClick={() => setTestDraft((d) => ({ ...d, [i]: !d[i] }))} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", background: "none", border: "none",
-              borderTop: i === 0 ? "none" : "1px solid #1c1c1c", padding: "11px 0", cursor: "pointer", textAlign: "left" }}>
-              <span style={{ width: 24, height: 24, borderRadius: 7, border: testDraft[i] ? "none" : "1.5px solid #333", background: testDraft[i] ? GREEN : "transparent", color: "#0a0a0a", fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{testDraft[i] ? "✓" : ""}</span>
-              <span style={{ fontSize: 14, color: "#e5e5e5", fontFamily: SANS }}>{i + 1}. {t}</span>
+            <button key={i} onClick={() => setTestDraft((d) => ({ ...d, [i]: !d[i] }))} style={{ display: "flex", alignItems: "center", gap: 14, width: "100%", background: "none", border: "none",
+              borderTop: i === 0 ? "none" : `1px solid ${C.line}`, padding: "12px 0", cursor: "pointer", textAlign: "left", fontFamily: FONT }}>
+              <span style={{ width: 28, height: 28, borderRadius: 9, border: testDraft[i] ? "none" : "2px solid #D6D3CB", background: testDraft[i] ? C.rest : "transparent", color: "#fff", fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{testDraft[i] ? "✓" : ""}</span>
+              <span style={{ fontSize: 15, color: C.ink }}>{t}</span>
             </button>
           ))}
         </div>
-        <button onClick={() => { save((s) => ({ ...s, tests: [...s.tests, { date: today, results: testDraft }] })); go("progress"); }} style={btn(true)}>Save · {passed} / 10</button>
+        <div style={cardS}><ReelEmbed k="tests" /></div>
+        <button onClick={() => { save((s) => ({ ...s, tests: [...s.tests, { date: today, results: testDraft }] })); go("progress"); }} style={bigBtn()}>Save · {passed} of 10</button>
       </div></div>
     );
   }
@@ -922,32 +1228,29 @@ export default function App() {
   // ---------------- FOOD ----------------
   if (screen === "food") {
     return (
-      <div style={page}>{font}<div style={wrap}>
-        <h2 style={{ fontSize: 26, fontWeight: 700, color: "#fff", margin: "0 0 16px" }}>Food</h2>
-        <div style={card}>
-          <div style={lab}>Your daily numbers</div>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 10 }}>
-            <div><div style={{ fontSize: 12, color: "#888" }}>Eat</div><div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: "#fff" }}>~{fmtN(plan.eat)}</div><div style={{ fontSize: 11, color: "#666", fontFamily: MONO }}>kcal a day</div></div>
-            <div><div style={{ fontSize: 12, color: "#888" }}>Protein</div><div style={{ fontFamily: MONO, fontSize: 22, fontWeight: 700, color: ACCENT }}>{plan.protein}g+</div><div style={{ fontSize: 11, color: "#666", fontFamily: MONO }}>a day</div></div>
-          </div>
-          <div style={{ fontSize: 12, color: "#888", marginTop: 12, lineHeight: 1.5 }}>
-            Built for {plan.toLose.toFixed(1)}kg in {plan.daysLeft} days: a {fmtN(plan.deficit)} kcal daily gap from food and training together. Never below your resting burn ({fmtN(plan.bmr)} kcal).
-            {plan.capped && <span style={{ color: AMBER }}> Your timeline needs more than a 1,000 kcal daily gap, so the target is capped for safety: move the target date in Settings.</span>}
-          </div>
+      <div style={page}><div style={wrap}>
+        <h1 style={{ fontSize: 32, fontWeight: 800, margin: "4px 0 16px", letterSpacing: "-0.03em" }}>Food</h1>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 14 }}>
+          <div style={{ ...cardS, marginBottom: 0 }}><div style={{ fontSize: 13, color: C.sub, fontWeight: 700 }}>Eat each day</div><div style={{ fontSize: 30, fontWeight: 800 }}>~{fmtN(plan.eat)}</div><div style={{ fontSize: 13, color: C.faint }}>kcal</div></div>
+          <div style={{ ...cardS, marginBottom: 0 }}><div style={{ fontSize: 13, color: C.sub, fontWeight: 700 }}>Protein</div><div style={{ fontSize: 30, fontWeight: 800, color: C.work }}>{plan.protein}g</div><div style={{ fontSize: 13, color: C.faint }}>or more</div></div>
         </div>
-        <div style={card}>
-          <div style={lab}>Food rules from your saves</div>
-          {FOOD_RULES.map((t, i) => <div key={i} style={{ fontSize: 13, color: "#cfcf9a", lineHeight: 1.45, padding: "6px 0 6px 16px", position: "relative" }}><span style={{ position: "absolute", left: 0, color: ACCENT }}>·</span>{t}</div>)}
+        <div style={{ ...cardS, fontSize: 14, color: C.sub, lineHeight: 1.55 }}>
+          Built to lose {plan.toLose.toFixed(1)}kg in {plan.daysLeft} days: about {fmtN(plan.deficit)} kcal a day less than you use, from food and training together. Never below your resting burn ({fmtN(plan.bmr)} kcal).
+          {plan.capped && <span style={{ color: C.amber }}> Your timeline would need more than a 1,000 kcal daily gap, so it's capped for safety. Move the target date in Settings.</span>}
         </div>
-        <div style={card}>
-          <div style={lab}>Meal ideas you saved</div>
+        <div style={cardS}>
+          <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 6 }}>Rules from your saves</div>
+          {FOOD_RULES.map((t, i) => <div key={i} style={{ fontSize: 15, lineHeight: 1.45, padding: "7px 0", borderTop: i === 0 ? "none" : `1px solid ${C.line}` }}>{t}</div>)}
+        </div>
+        <div style={cardS}>
+          <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 6 }}>Meal ideas you saved</div>
           {MEALS.map(([n, d, who], i) => (
-            <div key={i} style={{ padding: "10px 0", borderTop: i === 0 ? "none" : "1px solid #1c1c1c" }}>
-              <div style={{ fontSize: 14, color: "#e5e5e5" }}>{n}</div>
-              <div style={{ fontSize: 11, color: "#777", fontFamily: MONO }}>{d} · {who}</div>
+            <div key={i} style={{ padding: "10px 0", borderTop: i === 0 ? "none" : `1px solid ${C.line}` }}>
+              <div style={{ fontSize: 16, fontWeight: 700 }}>{n}</div>
+              <div style={{ fontSize: 13, color: C.sub }}>{d} · {who}</div>
             </div>
           ))}
-          <div style={{ fontSize: 11, color: "#666", marginTop: 10 }}>Full recipes are in the original posts in your Instagram saves.</div>
+          <div style={{ fontSize: 13, color: C.faint, marginTop: 8 }}>Full recipes are in the original posts in your Instagram saves.</div>
         </div>
       </div>{nav}</div>
     );
@@ -956,44 +1259,49 @@ export default function App() {
   // ---------------- SETTINGS ----------------
   const setP = (patch) => save((s) => ({ ...s, profile: { ...s.profile, ...patch } }));
   const num = (v) => (v === "" ? null : Number(v));
-  const field = (label, el) => (
-    <div style={{ padding: "10px 0", borderTop: "1px solid #1c1c1c", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-      <span style={{ fontSize: 14, color: "#ddd" }}>{label}</span>{el}
+  const row = (label, el, first) => (
+    <div style={{ padding: "12px 0", borderTop: first ? "none" : `1px solid ${C.line}`, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+      <span style={{ fontSize: 16 }}>{label}</span>{el}
     </div>
   );
+  const pill = (on) => ({ padding: "8px 14px", borderRadius: 999, border: on ? "none" : `1px solid ${C.line}`, background: on ? C.ink : C.card, color: on ? "#fff" : C.ink, fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: FONT });
   const ftIn = `${Math.floor(p.heightCm / 30.48)}ft ${Math.round((p.heightCm / 2.54) % 12)}in`;
   return (
-    <div style={page}>{font}<div style={wrap}>
-      <h2 style={{ fontSize: 26, fontWeight: 700, color: "#fff", margin: "0 0 16px" }}>Settings</h2>
-      <div style={card}>
-        <div style={lab}>You</div>
-        {field("Age", <input type="number" inputMode="numeric" value={p.age ?? ""} onChange={(e) => setP({ age: num(e.target.value) })} placeholder="add age" style={{ ...inp, width: 110 }} />)}
-        {field(`Height (${ftIn})`, <input type="number" inputMode="numeric" value={p.heightCm} onChange={(e) => setP({ heightCm: num(e.target.value) || 175 })} style={{ ...inp, width: 110 }} />)}
-        {field("Sex", <div style={{ display: "flex", gap: 6 }}>{["male", "female"].map((x) => <button key={x} onClick={() => setP({ sex: x })} style={chip(p.sex === x)}>{x}</button>)}</div>)}
+    <div style={page}><div style={wrap}>
+      <h1 style={{ fontSize: 32, fontWeight: 800, margin: "4px 0 16px", letterSpacing: "-0.03em" }}>Settings</h1>
+      <div style={cardS}>
+        <div style={h2S}>YOU</div>
+        {row("Age", <input type="number" inputMode="numeric" value={p.age ?? ""} onChange={(e) => setP({ age: num(e.target.value) })} placeholder="Add" style={{ ...inpS, width: 100, textAlign: "center" }} />, true)}
+        {row(`Height in cm (${ftIn})`, <input type="number" inputMode="numeric" value={p.heightCm} onChange={(e) => setP({ heightCm: num(e.target.value) || 175 })} style={{ ...inpS, width: 100, textAlign: "center" }} />)}
+        {row("Sex", <div style={{ display: "flex", gap: 6 }}>{["male", "female"].map((x) => <button key={x} onClick={() => setP({ sex: x })} style={pill(p.sex === x)}>{x}</button>)}</div>)}
       </div>
-      <div style={card}>
-        <div style={lab}>Goal</div>
-        {field("Start weight (kg)", <input type="number" inputMode="decimal" value={p.startWeight} onChange={(e) => setP({ startWeight: num(e.target.value) || 87 })} style={{ ...inp, width: 110 }} />)}
-        {field("Goal weight (kg)", <input type="number" inputMode="decimal" value={p.goalWeight} onChange={(e) => setP({ goalWeight: num(e.target.value) || 77 })} style={{ ...inp, width: 110 }} />)}
-        {field("Start date", <input type="date" value={p.startDate} onChange={(e) => e.target.value && setP({ startDate: e.target.value })} style={{ ...inp, width: 160 }} />)}
-        {field("Target date", <input type="date" value={p.targetDate} onChange={(e) => e.target.value && setP({ targetDate: e.target.value })} style={{ ...inp, width: 160 }} />)}
-        {field("Default session", <div style={{ display: "flex", gap: 6 }}>{[45, 60].map((m) => <button key={m} onClick={() => setP({ length: m })} style={chip((p.length || 60) === m)}>{m} min</button>)}</div>)}
+      <div style={cardS}>
+        <div style={h2S}>GOAL</div>
+        {row("Start weight (kg)", <input type="number" inputMode="decimal" value={p.startWeight} onChange={(e) => setP({ startWeight: num(e.target.value) || 87 })} style={{ ...inpS, width: 100, textAlign: "center" }} />, true)}
+        {row("Goal weight (kg)", <input type="number" inputMode="decimal" value={p.goalWeight} onChange={(e) => setP({ goalWeight: num(e.target.value) || 77 })} style={{ ...inpS, width: 100, textAlign: "center" }} />)}
+        {row("Start date", <input type="date" value={p.startDate} onChange={(e) => e.target.value && setP({ startDate: e.target.value })} style={{ ...inpS, width: 170 }} />)}
+        {row("Target date", <input type="date" value={p.targetDate} onChange={(e) => e.target.value && setP({ targetDate: e.target.value })} style={{ ...inpS, width: 170 }} />)}
       </div>
-      <div style={card}>
-        <div style={lab}>Your numbers</div>
-        <div style={{ fontSize: 13, color: "#aaa", lineHeight: 1.7, marginTop: 8, fontFamily: MONO }}>
-          resting burn {fmtN(plan.bmr)} kcal<br />eat ~{fmtN(plan.eat)} kcal · {plan.protein}g protein<br />
-          burn {plan.burnTrain} (training) / {plan.burnRecover} (recovery) Active kcal<br />weekly burn target {fmtN(plan.weekly)} kcal
+      <div style={cardS}>
+        <div style={h2S}>WORKOUTS</div>
+        {row("Usual length", <div style={{ display: "flex", gap: 6 }}>{[45, 60].map((m) => <button key={m} onClick={() => setP({ length: m })} style={pill((p.length || 60) === m)}>{m} min</button>)}</div>, true)}
+        {row("Voice coaching", <div style={{ display: "flex", gap: 6 }}>{[[true, "On"], [false, "Off"]].map(([v, t]) => <button key={t} onClick={() => setP({ voice: v })} style={pill((p.voice !== false) === v)}>{t}</button>)}</div>)}
+      </div>
+      <div style={cardS}>
+        <div style={h2S}>YOUR NUMBERS</div>
+        <div style={{ fontSize: 15, lineHeight: 1.8, marginTop: 8 }}>
+          Resting burn: {fmtN(plan.bmr)} kcal<br />Eat: ~{fmtN(plan.eat)} kcal, {plan.protein}g protein<br />
+          Burn: {plan.burnTrain} on training days, {plan.burnRecover} on recovery days (Active)<br />Weekly burn target: {fmtN(plan.weekly)} kcal
         </div>
       </div>
-      <div style={card}>
-        <div style={lab}>Reset</div>
-        <div style={{ fontSize: 12, color: "#777", margin: "8px 0 12px" }}>Clears all sessions, weights, habits and tests on this phone.</div>
+      <div style={cardS}>
+        <div style={h2S}>RESET</div>
+        <div style={{ fontSize: 14, color: C.sub, margin: "8px 0 12px" }}>Clears all workouts, weights, habits and tests on this phone.</div>
         {!confirmReset
-          ? <button onClick={() => setConfirmReset(true)} style={btn(false)}>Reset everything</button>
+          ? <button onClick={() => setConfirmReset(true)} style={ghostBtn}>Reset everything</button>
           : <div style={{ display: "flex", gap: 8 }}>
-              <button onClick={() => { save(freshState()); setConfirmReset(false); go("today"); }} style={{ ...btn(false), borderColor: RED, color: RED }}>Yes, clear it all</button>
-              <button onClick={() => setConfirmReset(false)} style={btn(false)}>Cancel</button>
+              <button onClick={() => { save(freshState()); setConfirmReset(false); go("today"); }} style={{ ...ghostBtn, color: C.red, borderColor: C.red }}>Yes, clear it all</button>
+              <button onClick={() => setConfirmReset(false)} style={ghostBtn}>Cancel</button>
             </div>}
       </div>
     </div>{nav}</div>
