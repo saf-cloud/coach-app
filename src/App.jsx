@@ -399,6 +399,23 @@ function AddVideoButton({ k, label, style }) {
   );
 }
 
+// ---------- weights you lift (kettlebell and loaded plank moves) ----------
+const isLoaded = (label, detail = "") => /^KB |kettlebell|goblet|front plank|side plank|farmer|turkish|renegade|suitcase/i.test(label) || /kg/.test(detail);
+let LOADS = {}; // move -> [{ date, kg, feel }], set from saved state on every render
+const loadStep = (label) => (/plank/i.test(label) ? 2.5 : 2);
+const kgTxt = (n) => `${Math.round(n * 10) / 10}kg`;
+function loadAdvice(label) {
+  const h = LOADS[label] || []; if (!h.length) return null;
+  const last = h[h.length - 1], prev = h[h.length - 2];
+  if (last.feel === "easy" && prev && prev.feel === "easy" && prev.kg === last.kg) return { last: last.kg, next: last.kg + loadStep(label), why: "it felt easy twice" };
+  if (last.feel === "hard") return { last: last.kg, next: last.kg, why: "stay here until it feels easier" };
+  return { last: last.kg, next: last.kg, why: "" };
+}
+function LoadHint({ label, style }) {
+  const a = loadAdvice(label); if (!a) return null;
+  return <div style={style}>{a.next > a.last ? `⬆ Go up to ${kgTxt(a.next)} today (${kgTxt(a.last)} ${a.why})` : `Last time ${kgTxt(a.last)}${a.why ? `: ${a.why}` : ""}`}</div>;
+}
+
 // ============================================================
 //  PROGRAMME
 // ============================================================
@@ -962,6 +979,7 @@ function HowTo({ name, detail, blockReel, onClose, zIndex = 50 }) {
           <button onClick={onClose} style={{ background: "#E9E7E1", border: "none", borderRadius: 999, width: 34, height: 34, fontSize: 18, cursor: "pointer", flexShrink: 0 }} aria-label="Close">×</button>
         </div>
         <div style={{ ...cardS, padding: 8, marginTop: 14 }}><Photo name={name} h={210} /></div>
+        <LoadHint label={name} style={{ ...cardS, fontSize: 15, fontWeight: 700, color: C.ink }} />
         <div style={{ ...cardS }}>
           <div style={h2S}>HOW TO DO IT</div>
           <div style={{ fontSize: 16, color: C.ink, lineHeight: 1.5, marginTop: 8 }}>{cue}</div>
@@ -1117,6 +1135,7 @@ function Player({ session, run, voice, onPatch, onFinish }) {
           <div style={{ marginTop: 14 }}>
             <div style={{ fontSize: "clamp(24px, 7vw, 32px)", fontWeight: 800, letterSpacing: "-0.02em", lineHeight: 1.1 }}>{shown.label}</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginTop: 6, opacity: 0.95 }}>{step.kind !== "work" && shown.sets > 1 ? `Set ${shown.set} of ${shown.sets} · ` : ""}{step.kind !== "work" && shown.rounds > 1 && shown.ii === 0 ? `Round ${shown.round} of ${shown.rounds} · ` : ""}{shown.target}</div>
+            {isLoaded(shown.label) && <LoadHint label={shown.label} style={{ fontSize: 16, fontWeight: 800, marginTop: 8 }} />}
             <div style={{ fontSize: 14, marginTop: 8, opacity: 0.88, lineHeight: 1.45 }}>{(EX[shown.label] || [""])[0]}</div>
           </div>
         )}
@@ -1173,7 +1192,8 @@ export default function App() {
   const [wInput, setWInput] = useState("");
   const [testDraft, setTestDraft] = useState({});
   const [confirmReset, setConfirmReset] = useState(false);
-  const [done, setDone] = useState({ feel: null, niggle: null, cals: "", notes: "", kg: {} });
+  const [done, setDone] = useState({ feel: null, niggle: null, cals: "", notes: "", kg: {}, kfeel: {} });
+  LOADS = (st && st.loads) || {};
 
   useEffect(() => { const s = storage.get(KEY); setSt(s ? { run: null, ...s, profile: { voice: true, ...s.profile } } : freshState()); }, []);
   // offline: once loaded with signal, the app and every photo are saved on the phone
@@ -1246,23 +1266,27 @@ export default function App() {
     const fullDone = items.filter((x) => x.did === x.all).length;
     const minutes = Math.round((Math.min(r.endedAt, Date.now()) - r.startedAt - r.pausedMs) / 60000);
     const weighted = [];
-    rs.blocks.forEach((b, bi) => b.items.forEach((it, ii) => { if (/kg/.test(it.detail || "")) weighted.push({ k: `${bi}-${ii}`, label: it.label, detail: it.detail }); }));
+    rs.blocks.forEach((b, bi) => b.items.forEach((it, ii) => { const k = `${bi}-${ii}`; if (isLoaded(it.label, it.detail) && status[k] && status[k].did > 0) weighted.push({ k, label: it.label, detail: it.detail || "" }); }));
     const seen = new Set();
     const weightedUnique = weighted.filter((w) => (seen.has(w.label) ? false : (seen.add(w.label), true)));
     const ready = done.feel && done.niggle;
     const submit = () => {
       const actuals = {};
       Object.entries(status).forEach(([k, v]) => { actuals[k] = { done: v.did === 0 ? "incomplete" : "complete", value: v.did > 0 && v.did < v.all ? `${v.did} of ${v.all} sets` : "" }; });
-      weighted.forEach((w) => { const v = done.kg[w.label]; if (v) actuals[w.k] = { ...(actuals[w.k] || {}), value: `${v}kg` }; });
+      const used = {}; // move -> kg actually used: typed, or the suggestion if left blank
+      weightedUnique.forEach((w) => { const a = loadAdvice(w.label); const v = Number(done.kg[w.label]) || (a ? a.next : 0); if (v > 0) used[w.label] = v; });
+      weighted.forEach((w) => { const v = used[w.label]; if (v) actuals[w.k] = { ...(actuals[w.k] || {}), value: kgTxt(v) }; });
+      const loads = { ...(st.loads || {}) };
+      Object.entries(used).forEach(([label, kg]) => { loads[label] = [...(loads[label] || []), { date: today, kg, feel: done.kfeel[label] || null }].slice(-20); });
       const snapshot = rs.blocks.map((b) => ({ name: b.name, items: b.items.map((it) => ({ label: it.label, detail: it.detail || "" })) }));
       const problem = done.feel === "brutal" || done.niggle === "tweaked";
       save((s) => ({
-        ...s, run: null,
+        ...s, run: null, loads,
         deloadNext: problem ? true : rs.kind === "train" ? false : s.deloadNext,
         log: [...s.log, { date: today, key: rs.key, title: rs.title, kind: rs.kind, variant: r.variant, length: r.length, minutes,
           feel: done.feel, niggle: done.niggle, notes: done.notes, calories: Number(done.cals) || 0, actuals, blocks: snapshot }].slice(-300),
       }));
-      setDone({ feel: null, niggle: null, cals: "", notes: "", kg: {} }); setPick(null); go("today");
+      setDone({ feel: null, niggle: null, cals: "", notes: "", kg: {}, kfeel: {} }); setPick(null); go("today");
     };
     const Choice = ({ q, opts, val, set }) => (
       <div style={{ marginBottom: 20 }}>
@@ -1284,13 +1308,24 @@ export default function App() {
           {weightedUnique.length > 0 && (
             <div style={{ marginBottom: 20 }}>
               <div style={{ fontSize: 16, fontWeight: 700, marginBottom: 4 }}>Weight you used</div>
-              <div style={{ fontSize: 13, color: C.sub, marginBottom: 10 }}>Just the weight. Leave blank if it was what the plan said.</div>
-              {weightedUnique.map((w) => (
-                <div key={w.label} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "6px 0" }}>
-                  <span style={{ fontSize: 15 }}>{w.label} <span style={{ color: C.faint, fontSize: 13 }}>· plan {w.detail.split(" ·")[0]}</span></span>
-                  <input type="number" inputMode="decimal" value={done.kg[w.label] || ""} onChange={(e) => setDone((d) => ({ ...d, kg: { ...d.kg, [w.label]: e.target.value } }))} placeholder="kg" style={{ ...inpS, width: 80, textAlign: "center" }} />
-                </div>
-              ))}
+              <div style={{ fontSize: 13, color: C.sub, marginBottom: 10 }}>Leave the kg blank if it was the weight shown. Tap how it felt: two "Easy"s in a row at the same weight and the app tells you to go heavier.</div>
+              {weightedUnique.map((w) => {
+                const a = loadAdvice(w.label);
+                return (
+                  <div key={w.label} style={{ padding: "10px 0", borderTop: `1px solid ${C.line}` }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                      <span style={{ fontSize: 15, fontWeight: 600 }}>{w.label}{a && <span style={{ display: "block", color: C.faint, fontSize: 12, fontWeight: 500 }}>{a.next > a.last ? `suggested ${kgTxt(a.next)}` : `last time ${kgTxt(a.last)}`}</span>}</span>
+                      <input type="number" inputMode="decimal" value={done.kg[w.label] || ""} onChange={(e) => setDone((d) => ({ ...d, kg: { ...d.kg, [w.label]: e.target.value } }))} placeholder={a ? String(Math.round(a.next * 10) / 10) : "kg"} style={{ ...inpS, width: 80, textAlign: "center" }} />
+                    </div>
+                    <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                      {[["easy", "Easy", C.rest], ["ok", "OK", C.ready], ["hard", "Hard", C.red]].map(([v, t, c]) => (
+                        <button key={v} onClick={() => setDone((d) => ({ ...d, kfeel: { ...d.kfeel, [w.label]: d.kfeel[w.label] === v ? null : v } }))} style={{ flex: 1, padding: "7px 4px", borderRadius: 10, fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT,
+                          border: done.kfeel[w.label] === v ? `2px solid ${c}` : `1px solid ${C.line}`, background: done.kfeel[w.label] === v ? `${c}14` : C.card, color: done.kfeel[w.label] === v ? c : C.ink }}>{t}</button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
           <Choice q="How did it feel?" val={done.feel} set={(v) => setDone((d) => ({ ...d, feel: v }))} opts={[{ v: "easy", label: "Too easy", c: C.rest }, { v: "right", label: "Just right", c: C.ready }, { v: "brutal", label: "Brutal", c: C.red }]} />
@@ -1508,6 +1543,20 @@ export default function App() {
             </div>
           ))}
         </div>
+        {Object.keys(st.loads || {}).length > 0 && (
+          <div style={cardS}>
+            <div style={{ fontSize: 19, fontWeight: 800, marginBottom: 4 }}>Your weights</div>
+            {Object.entries(st.loads).sort((a, b) => a[0].localeCompare(b[0])).map(([label, h]) => {
+              const a = loadAdvice(label), first = h[0].kg, best = Math.max(...h.map((x) => x.kg));
+              return (
+                <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, padding: "9px 0", borderTop: `1px solid ${C.line}` }}>
+                  <span style={{ fontSize: 15, fontWeight: 600 }}>{label}<span style={{ display: "block", fontSize: 12, color: C.sub, fontWeight: 500 }}>{h.length} logged · started {kgTxt(first)} · best {kgTxt(best)}</span></span>
+                  <span style={{ fontSize: 15, fontWeight: 800, color: a.next > a.last ? C.rest : C.ink, whiteSpace: "nowrap" }}>{a.next > a.last ? `⬆ ${kgTxt(a.next)}` : kgTxt(a.last)}</span>
+                </div>
+              );
+            })}
+          </div>
+        )}
         <div style={cardS}>
           <div style={{ fontSize: 19, fontWeight: 800 }}>10 fitness tests</div>
           <div style={{ fontSize: 30, fontWeight: 800, margin: "6px 0 2px" }}>{score == null ? "Not taken yet" : `${score} / 10`}</div>
