@@ -416,6 +416,46 @@ function LoadHint({ label, style }) {
   return <div style={style}>{a.next > a.last ? `⬆ Go up to ${kgTxt(a.next)} today (${kgTxt(a.last)} ${a.why})` : `Last time ${kgTxt(a.last)}${a.why ? `: ${a.why}` : ""}`}</div>;
 }
 
+// ---------- this week at a glance (Mon-Sun) ----------
+function WeekSummary({ st, ws, plan }) {
+  const logs = st.log.filter((l) => l.date >= ws);
+  const trained = logs.filter((l) => l.kind === "train").length;
+  const recovered = logs.filter((l) => l.kind !== "train").length;
+  const minutes = logs.reduce((a, l) => a + (Number(l.minutes) || 0), 0);
+  const kcal = logs.reduce((a, l) => a + (Number(l.calories) || 0), 0);
+  const ws_ = [...st.weights].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const before = ws_.filter((w) => w.date < ws).slice(-1)[0], inWeek = ws_.filter((w) => w.date >= ws);
+  const startKg = before ? before.kg : inWeek[0] && inWeek[0].kg, endKg = inWeek.length ? inWeek[inWeek.length - 1].kg : null;
+  const moves = Object.entries(st.loads || {}).map(([label, h]) => {
+    const now = h.filter((x) => x.date >= ws); if (!now.length) return null;
+    const prev = h.filter((x) => x.date < ws).slice(-1)[0];
+    const kg = now[now.length - 1].kg, diff = prev ? kg - prev.kg : null;
+    const a = loadAdvice(label);
+    return { label, kg, diff, up: a && a.next > a.last ? a.next : null };
+  }).filter(Boolean).sort((a, b) => a.label.localeCompare(b.label));
+  const row = { display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, padding: "8px 0", borderTop: `1px solid ${C.line}`, fontSize: 15 };
+  const signed = (n, unit) => `${n > 0 ? "+" : n < 0 ? "-" : ""}${Math.abs(Math.round(n * 10) / 10)}${unit}`;
+  return (
+    <div style={cardS}>
+      <div style={{ fontSize: 19, fontWeight: 800 }}>This week</div>
+      <div style={{ fontSize: 13, color: C.sub, margin: "2px 0 8px" }}>Since Monday {shortDate(ws)}</div>
+      <div style={row}><span>Workouts</span><span style={{ fontWeight: 800 }}>{trained} of 5 training · {recovered} of 2 recovery</span></div>
+      <div style={row}><span>Time trained</span><span style={{ fontWeight: 800 }}>{minutes} min</span></div>
+      <div style={row}><span>Active calories</span><span style={{ fontWeight: 800 }}>{fmtN(kcal)} / {fmtN(plan.weekly)}</span></div>
+      <div style={row}><span>Body weight</span><span style={{ fontWeight: 800 }}>{endKg == null ? "Not weighed yet" : startKg != null && startKg !== endKg ? `${kgTxt(endKg)} (${signed(endKg - startKg, "kg")})` : kgTxt(endKg)}</span></div>
+      <div style={{ fontSize: 15, fontWeight: 800, margin: "14px 0 2px" }}>Weights lifted</div>
+      {moves.length === 0
+        ? <div style={{ fontSize: 13, color: C.sub, padding: "6px 0" }}>Nothing logged yet this week. Add the kg at check-in after each workout.</div>
+        : moves.map((m) => (
+            <div key={m.label} style={row}>
+              <span>{m.label}{m.up && <span style={{ display: "block", fontSize: 12, color: C.rest, fontWeight: 700 }}>⬆ ready for {kgTxt(m.up)} next time</span>}</span>
+              <span style={{ fontWeight: 800, whiteSpace: "nowrap" }}>{kgTxt(m.kg)}{m.diff ? <span style={{ color: m.diff > 0 ? C.rest : C.red }}> ({signed(m.diff, "kg")})</span> : m.diff === 0 ? <span style={{ color: C.faint, fontWeight: 600 }}> (same)</span> : <span style={{ color: C.faint, fontWeight: 600 }}> (first)</span>}</span>
+            </div>
+          ))}
+    </div>
+  );
+}
+
 // ============================================================
 //  PROGRAMME
 // ============================================================
@@ -1529,6 +1569,7 @@ export default function App() {
     return (
       <div style={page}><div style={wrap}>
         <h1 style={{ fontSize: 32, fontWeight: 800, margin: "4px 0 16px", letterSpacing: "-0.03em" }}>Progress</h1>
+        <WeekSummary st={st} ws={ws} plan={plan} />
         <div style={cardS}>
           <div style={{ fontSize: 19, fontWeight: 800 }}>Weight</div>
           <div style={{ fontSize: 14, color: C.sub, margin: "2px 0 10px" }}>{lostSoFar.toFixed(1)}kg down · {plan.toLose.toFixed(1)}kg to go · dashed line is the target pace</div>
