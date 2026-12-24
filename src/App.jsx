@@ -4,7 +4,11 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 //  COACH v5: your structured personal trainer
 //  • Press Start: it runs the whole session, talks you through it,
 //    counts the rest and shows what's next. The only button is Pause.
-//  • Every move that came from your saved reels links to that reel.
+//  • Every move that came from your saved reels links to that reel,
+//    with the second the move starts. Photos are stored in the app.
+//  • Works with no signal once it has loaded once (public/sw.js).
+//  • Reels Saf saves to his phone can be added once (kept on the phone only)
+//    and then just that move's seconds play in the workout card.
 //  • Strong core, athletic, mobile, cutting 87kg to 77kg.
 // ============================================================
 
@@ -63,93 +67,95 @@ const REELS = {
   pushups: ["reel", "De1eQYAPNY_", "coach.bluee", "Push-up variations"],
   strongCore: ["reel", "Db43eoTOBhf", "bossyourgame", "Strong core, 2 sets daily"],
   tests: ["p", "DcW3nyxE7cP", "danielridgley", "10 physical tests"],
+  combo60: ["reel", "Dg5J91sJXu3", "russ_b1", "60-rep combo"],
+  legDay: ["reel", "DgHuakyux25", "stepxplosion", "Explosive leg day"],
 };
 const reelUrl = (k) => `https://www.instagram.com/${REELS[k][0]}/${REELS[k][1]}/`;
 const youtube = (name) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${name} exercise how to`)}`;
 
 // ============================================================
-//  EXERCISES: [how to do it, photo (free-exercise-db) or "", reel key or ""]
+//  EXERCISES: [how to do it, photo (free-exercise-db) or "", reel key or "", second the move starts in that reel]
 // ============================================================
 const EXDB = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
 const EX = {
   // warm-up + mobility
   "Skip rope": ["Light bounce on the balls of the feet, elbows in, turn the rope from the wrists.", "Rope_Jumping", ""],
-  "Cossack shift": ["Wide stance. Shift side to side into a deep side lunge, the other leg straight, toes up.", "", "hipsS"],
-  "Single-leg hip flexor rockback": ["Hands down, one knee forward. Rock back and forth to open the front of the hip.", "Kneeling_Hip_Flexor", "hipsS"],
-  "World's greatest stretch": ["Big lunge, elbow down to the inside of the front foot, then rotate and reach that arm to the sky.", "Worlds_Greatest_Stretch", "hipsS"],
-  "90/90 hip switch with leg extension": ["Sit with both knees bent at 90 degrees. Switch the knees side to side, then kick the back leg out long.", "", "hipsS"],
-  "90/90 hip reach": ["Sit in the 90/90 position, tall chest, and reach forward over the front shin.", "", "hipsS"],
-  "Couch stretch": ["Back knee against a wall or bench, squeeze the glute, stay tall. Opens the front of the hip.", "Intermediate_Hip_Flexor_and_Quad_Stretch", "hipAnkle"],
-  "90/90 hip rotations": ["Sitting, rotate both knees side to side without using your hands. Slow.", "", "hipAnkle"],
-  "Hip circles": ["On all fours, draw the biggest slow circle you can with one knee. Rest of the body still.", "Hip_Circles_prone", "hipAnkle"],
-  "Squat-to-stand": ["Hold your toes, sink into a deep squat, then straighten the legs keeping hold. Repeat.", "Standing_Toe_Touches", "hipAnkle"],
-  "Knee-to-wall ankle rocks": ["Foot a few inches from a wall, drive the knee to the wall, heel stays down.", "Calf_Stretch_Hands_Against_Wall", "hipAnkle"],
-  "Figure 4": ["Lying, ankle over the opposite knee. Pull the legs in to stretch the glute.", "Ankle_On_The_Knee", "hipsD"],
-  "Hurdler stretch": ["Sit, one leg straight, the other folded. Fold forward over the straight leg with a flat back.", "Seated_Floor_Hamstring_Stretch", "hipsD"],
-  "Deep squat knee taps": ["In a deep squat, tap one knee toward the floor, then the other. Heels down.", "", "mobMon"],
+  "Cossack shift": ["Wide stance. Shift side to side into a deep side lunge, the other leg straight, toes up.", "", "hipsD", 3],
+  "Single-leg hip flexor rockback": ["Hands down, one knee forward. Rock back and forth to open the front of the hip.", "", "hipsS", 8],
+  "World's greatest stretch": ["Big lunge, elbow down to the inside of the front foot, then rotate and reach that arm to the sky.", "Worlds_Greatest_Stretch", "hipsS", 12],
+  "90/90 hip switch with leg extension": ["Sit with both knees bent at 90 degrees. Switch the knees side to side, then kick the back leg out long.", "", "hipsS", 16],
+  "90/90 hip reach": ["Sit in the 90/90 position, tall chest, and reach forward over the front shin.", "", "hipsS", 20],
+  "Couch stretch": ["Back knee against a wall or bench, squeeze the glute, stay tall. Opens the front of the hip.", "", "hipAnkle", 0],
+  "90/90 hip rotations": ["Sitting, rotate both knees side to side without using your hands. Slow.", "", "hipAnkle", 9],
+  "Hip circles": ["Hold a wall, lift one knee and draw the biggest slow circle you can with it. Rest of the body still.", "", "hipAnkle", 42],
+  "Squat-to-stand": ["Hold your toes, sink into a deep squat, then straighten the legs keeping hold. Repeat.", "", "hipAnkle", 57],
+  "Knee-to-wall ankle rocks": ["Foot a few inches from a wall, drive the knee to the wall, heel stays down.", "", "hipAnkle", 15],
+  "Figure 4": ["Lying, ankle over the opposite knee. Pull the legs in to stretch the glute.", "Ankle_On_The_Knee", "hipsD", 28],
+  "Hurdler stretch": ["Sit, one leg straight, the other folded. Fold forward over the straight leg with a flat back.", "Seated_Floor_Hamstring_Stretch", "hipsD", 24],
+  "Deep squat knee taps": ["In a deep squat, tap one knee toward the floor, then the other. Heels down.", "", "mobMon", 9],
   "Inchworm": ["Fold, walk the hands out to a plank, walk the feet in. Legs as straight as you can.", "Inchworm", ""],
   // jumps (plyometrics = short, explosive jumps)
-  "Pogo hops": ["Small fast bounces on the balls of the feet, like a pogo stick. Stiff ankles, hardly bend the knees.", "", "plyoStart"],
+  "Pogo hops": ["Small fast bounces on the balls of the feet, like a pogo stick. Stiff ankles, hardly bend the knees.", "", "plyoStart", 3],
   "Squat jump": ["Quarter squat, jump as tall as you can, land soft and quiet, hold the landing 2 seconds.", "Freehand_Jump_Squat", ""],
-  "Box jump": ["Swing the arms, jump up onto the box, land soft in a quarter squat. Always step down.", "Front_Box_Jump", "plyo10"],
+  "Box jump": ["Swing the arms, jump up onto the box, land soft in a quarter squat. Always step down.", "Front_Box_Jump", "plyo10", 8],
   "Broad jump": ["Load the hips, swing the arms, jump forward as far as you can and stick the landing.", "Standing_Long_Jump", ""],
-  "Explosive plate hops": ["Fast two-footed hops over a weight plate. Off the ground as quickly as you can.", "Hurdle_Hops", "athlete5"],
-  "Seated box jump": ["Sit on a box, feet planted, explode up and forward and stick the landing.", "Dumbbell_Seated_Box_Jump", "plyo10"],
-  "Split squat jumps": ["From a lunge, jump and switch legs in the air. Land soft, stay tall.", "Split_Jump", ""],
-  "Lateral line hops": ["Two-footed hops side to side over a line. Quick and light.", "Lateral_Cone_Hops", "plyoStart"],
+  "Explosive plate hops": ["Fast two-footed hops over a weight plate. Off the ground as quickly as you can.", "", "athlete5", "slide 2"],
+  "Seated box jump": ["Sit on a box, feet planted, explode up and forward and stick the landing.", "Dumbbell_Seated_Box_Jump", "plyo10", 30],
+  "Split squat jumps": ["From a lunge, jump and switch legs in the air. Land soft, stay tall.", "Split_Jump", "combo60", 13],
+  "Lateral line hops": ["Two-footed hops side to side over a line. Quick and light.", "Lateral_Cone_Hops", "plyoStart", 8],
   "Tuck jumps": ["Jump straight up, knees to the chest, land quiet, go again.", "Knee_Tuck_Jump", ""],
   "Repeated broad jumps": ["Three broad jumps back to back. Land, rebound, go.", "Standing_Long_Jump", ""],
-  "Step-up jumps": ["One foot on a box, drive up hard and jump off it, land back on the box, step down.", "Step-up_with_Knee_Raise", "plyoEase"],
-  "Skater bounds": ["Leap sideways off one leg like a speed skater, land on the other and hold 1 second.", "Lateral_Bound", "plyoEase"],
-  "Lateral split squat jumps": ["Side-on lunge, jump and switch sides, land soft and balanced.", "Split_Jump", "athlete5"],
-  "Single-leg hops": ["Hop forward on one leg, land soft on the same leg, knee over the toes.", "Single-Leg_Hop_Progression", "plyoStart"],
+  "Step-up jumps": ["One foot on a box, drive up hard and jump off it, land back on the box, step down.", "", "plyoEase", 3],
+  "Skater bounds": ["Leap sideways off one leg like a speed skater, land on the other and hold 1 second.", "Lateral_Bound", "plyoEase", 12],
+  "Lateral split squat jumps": ["Side-on lunge, jump and switch sides, land soft and balanced.", "", "athlete5", "slide 3"],
+  "Single-leg hops": ["Hop forward on one leg, land soft on the same leg, knee over the toes.", "Single-Leg_Hop_Progression", "plyoStart", 5],
   "Side-to-side box shuffle": ["One foot on a low box, shuffle across it side to side with fast feet.", "Side_to_Side_Box_Shuffle", ""],
-  "Bulgarian split squat jumps": ["Back foot on a bench, drop into the split squat and jump up off the front leg.", "Split_Jump", "athlete5"],
+  "Bulgarian split squat jumps": ["Back foot on a bench, drop into the split squat and jump up off the front leg.", "", "athlete5", "slide 5"],
   "Hurdle hops": ["Two-footed hops over low hurdles. As little time on the ground as possible.", "Hurdle_Hops", ""],
-  "Explosive press-ups": ["Lower under control, push so hard the hands leave the floor. Land soft.", "Plyo_Push-up", "pushups"],
+  "Explosive press-ups": ["Lower under control, push so hard the hands leave the floor. Land soft.", "Plyo_Push-up", "pushups", 0],
   "Med-ball chest pass": ["Throw the ball hard from your chest into a wall, catch, repeat. Fast hands.", "Medicine_Ball_Chest_Pass", ""],
   "Med-ball overhead slam": ["Reach tall, slam the ball into the floor with everything. Pick up, repeat.", "Overhead_Slam", ""],
-  "Med-ball scoop toss": ["Side-on to a wall, scoop from the hip and throw hard. Power from the hips.", "Medicine_Ball_Scoop_Throw", "medball"],
-  "Med-ball rotational throw": ["Side-on to a wall, turn from the hips and throw. Catch and repeat.", "Medicine_Ball_Scoop_Throw", "medball"],
+  "Med-ball scoop toss": ["Side-on to a wall, scoop from the hip and throw hard. Power from the hips.", "Medicine_Ball_Scoop_Throw", "medball", 0],
+  "Med-ball rotational throw": ["Side-on to a wall, turn from the hips and throw. Catch and repeat.", "Medicine_Ball_Scoop_Throw", "medball", 11],
   // strength
-  "Goblet squat": ["Hold the kettlebell at your chest, elbows inside the knees, sit deep, chest tall.", "Goblet_Squat", "kb20"],
-  "Single-leg RDL": ["Balance on one leg, flat back, tip forward from the hip while the free leg reaches back. Feel the hamstring.", "Stiff-Legged_Barbell_Deadlift", ""],
-  "Bulgarian split squat": ["Back foot up on a bench, drop straight down, torso tall, drive up through the front heel.", "One_Leg_Barbell_Squat", ""],
-  "KB sumo deadlift": ["Wide stance, kettlebell between the feet, flat back, stand up tall.", "Sumo_Deadlift", "kb250"],
-  "Reverse lunge and press": ["Step back into a lunge, press the kettlebell overhead at the bottom, stand up.", "Dumbbell_Rear_Lunge", "explosive"],
-  "Cossack squat": ["Wide stance, sit deep into one leg, the other leg straight with toes up.", "", "hipsD"],
-  "Explosive box squat": ["Hold a weight at the chest, sit back onto a box, pause, then drive up as fast as you can.", "Goblet_Squat", "explosive"],
+  "Goblet squat": ["Hold the kettlebell at your chest, elbows inside the knees, sit deep, chest tall.", "Goblet_Squat", "kb20", 6],
+  "Single-leg RDL": ["Balance on one leg, flat back, tip forward from the hip while the free leg reaches back. Feel the hamstring.", "Kettlebell_One-Legged_Deadlift", ""],
+  "Bulgarian split squat": ["Back foot up on a bench, drop straight down, torso tall, drive up through the front heel.", "Split_Squat_with_Dumbbells", "legDay", 24],
+  "KB sumo deadlift": ["Wide stance, kettlebell between the feet, flat back, stand up tall.", "", ""],
+  "Reverse lunge and press": ["Step back into a lunge, press the kettlebell overhead at the bottom, stand up.", "", "explosive", 24],
+  "Cossack squat": ["Wide stance, sit deep into one leg, the other leg straight with toes up.", "", "hipsD", 3],
+  "Explosive box squat": ["Hold a weight at the chest, sit back onto a box, pause, then drive up as fast as you can.", "Dumbbell_Squat_To_A_Bench", "explosive", 42],
   "Step-up with knee drive": ["Step up onto a box and drive the other knee high. Control the step down.", "Step-up_with_Knee_Raise", ""],
-  "Copenhagen plank": ["Side plank with the top leg resting on a bench. Lift the hips and hold. Works the inner thigh.", "Side_Bridge", ""],
+  "Copenhagen plank": ["Side plank with the top leg resting on a bench. Lift the hips and hold. Works the inner thigh.", "", ""],
   "Pull-ups": ["Palms away, start from a dead hang, chin over the bar, no swinging.", "Pullups", ""],
   "Chin-ups": ["Palms facing you, shoulder width, chest to the bar, lower slowly.", "Chin-Up", ""],
   "Dips": ["Slight forward lean, lower to about 90 degrees at the elbow, press up. Shoulders down.", "Dips_-_Triceps_Version", ""],
   "KB push press": ["Kettlebell at the shoulder, small dip of the knees, drive it overhead and lock out.", "One-Arm_Kettlebell_Push_Press", ""],
   "Renegade row": ["Plank on two kettlebells, row one to the hip without the hips twisting.", "Alternating_Renegade_Row", ""],
-  "Pike push-ups": ["Hips high in an upside-down V, lower the head between the hands. Shoulder strength.", "Handstand_Push-Ups", ""],
-  "Tempo push-ups": ["3 seconds down, chest to the floor, push up fast. Body in one line.", "Pushups", "pushups"],
+  "Pike push-ups": ["Hips high in an upside-down V, lower the head between the hands. Shoulder strength.", "", ""],
+  "Tempo push-ups": ["3 seconds down, chest to the floor, push up fast. Body in one line.", "Pushups", "pushups", 0],
   "KB clean and press": ["Swing the kettlebell up to the shoulder, then press it overhead. Reset each rep.", "One-Arm_Kettlebell_Clean_and_Jerk", ""],
   "Dead hang": ["Hang from the bar, shoulders slightly engaged, breathe. Grip, spine and shoulders.", "", "hang"],
-  "Lateral lunge": ["Hold a weight at the chest, big step to the side, sit into that hip, push back to the middle.", "", "hipsD"],
+  "Lateral lunge": ["Hold a weight at the chest, big step to the side, sit into that hip, push back to the middle.", "", "hipsD", 10],
   "KB windmill": ["Kettlebell locked out overhead, eyes on it, tip sideways reaching the other hand down to the floor.", "Kettlebell_Windmill", ""],
   "Pallof press": ["Band or cable side-on at chest height. Press it straight out, hold 2 seconds, don't let it twist you.", "Pallof_Press", ""],
-  "KB around the worlds": ["Pass the kettlebell around your waist hand to hand. Hips still, core tight.", "", "kb250"],
+  "KB around the worlds": ["Pass the kettlebell around your waist hand to hand. Hips still, core tight.", "", "kb250", 14],
   "Turkish get-up": ["Lying with the kettlebell locked out above you, stand up step by step, then reverse it. Slow.", "Kettlebell_Turkish_Get-Up_Lunge_style", ""],
-  "Lateral med-ball swings": ["Swing the ball side to side from hip to hip. Rotation from the core.", "Medicine_Ball_Full_Twist", "explosive"],
+  "Lateral med-ball swings": ["Swing the ball side to side from hip to hip. Rotation from the core.", "", "explosive", 36],
   // kettlebell cardio
-  "KB swings": ["Hinge at the hips, snap them forward, float the kettlebell to chest height. Arms are just hooks.", "One-Arm_Kettlebell_Swings", "kb250"],
-  "KB halos": ["Circle the kettlebell around your head, close to the skull. Ribs down.", "", "kb250"],
-  "KB squeeze press": ["Squeeze the kettlebell between your palms at the chest and press it straight out.", "", "kb250"],
-  "Reverse lunge": ["Step back, back knee toward the floor, drive up through the front heel.", "Dumbbell_Rear_Lunge", "kb20"],
-  "Push-up + mountain climbers": ["One push-up, then 4 fast mountain climbers. Repeat.", "Mountain_Climbers", "kb20"],
-  "KB RDL": ["Kettlebell in both hands, soft knees, push the hips back with a flat back, stand tall.", "Stiff-Legged_Barbell_Deadlift", "kb20"],
+  "KB swings": ["Hinge at the hips, snap them forward, float the kettlebell to chest height. Arms are just hooks.", "One-Arm_Kettlebell_Swings", "kb250", 20],
+  "KB halos": ["Circle the kettlebell around your head, close to the skull. Ribs down.", "", "kb250", 10],
+  "KB squeeze press": ["Squeeze the kettlebell between your palms at the chest and press it straight out.", "", "kb250", 24],
+  "Reverse lunge": ["Step back, back knee toward the floor, drive up through the front heel.", "Dumbbell_Rear_Lunge", "kb20", 8],
+  "Push-up + mountain climbers": ["One push-up, then 4 fast mountain climbers. Repeat.", "Mountain_Climbers", "kb20", 10],
+  "KB RDL": ["Kettlebell in one hand, balance on the opposite leg, hinge forward with a flat back, then stand tall. Swap legs half way.", "Kettlebell_One-Legged_Deadlift", "kb20", 14],
   "Farmer's carry": ["Heavy weight in each hand, walk tall, no leaning. Grip and core.", "Farmers_Walk", ""],
   // running
-  "A-skips": ["Skip with a high knee drive and a fast foot strike under the hip. Punchy arms.", "Fast_Skipping", "twitchy"],
+  "A-skips": ["Skip with a high knee drive and a fast foot strike under the hip. Punchy arms.", "Fast_Skipping", ""],
   "High knees": ["Run on the spot or over 20m bringing the knees up high. Stay on the balls of the feet.", "", ""],
   "Carioca": ["Run sideways crossing the feet in front and behind. Loose hips.", "Carioca_Quick_Step", ""],
   "Sprint": ["Fast but relaxed. Drive the arms, tall posture.", "Wind_Sprints", ""],
-  "Walk back": ["Walk and get your breath back.", "Walking_Treadmill", ""],
+  "Walk back": ["Walk and get your breath back.", "", ""],
   "1km run": ["Even pace, no walking. Learn what 6 minutes per km feels like.", "Running_Treadmill", ""],
   "Strides": ["Build smoothly up to fast over 100m, then walk back.", "Wind_Sprints", ""],
   "Easy jog": ["Chatty pace. Shake the legs out.", "Jogging_Treadmill", ""],
@@ -157,19 +163,19 @@ const EX = {
   "Front plank": ["Forearms down, straight line head to heel, weight plate on your back. Brace hard, don't sag.", "Plank", ""],
   "Side plank": ["On one forearm, stack shoulders and hips, lift high, weight resting on the top hip.", "Side_Bridge", ""],
   "Dead bug": ["On your back, arms up, knees bent. Lower the opposite arm and leg slowly, lower back glued to the floor.", "Dead_Bug", ""],
-  "Hanging knee raise": ["Hang from a bar or captain's chair. No swing: pull the knees to the chest with the abs, lower slowly.", "Hanging_Leg_Raise", "chair"],
-  "Stability ball pikes": ["Feet on the gym ball in a plank, lift the hips high into a V, roll back to the plank.", "", "ballCore"],
-  "Body saw": ["Forearms on the gym ball in a plank, rock forward and back from the shoulders. Body rigid.", "", "ballCore"],
-  "Stir the pot": ["Forearms on the gym ball in a plank, draw small circles each way. Hips still.", "", "ballCore"],
-  "Ball plank knee raises": ["Feet on the gym ball in a plank, pull one knee to the chest at a time.", "Exercise_Ball_Pull-In", "ballCore"],
-  "Dead bug ball pass": ["Dead bug, passing the gym ball from your hands to your knees and back.", "Dead_Bug", "ballCore"],
-  "KB rotational plank": ["High plank next to a kettlebell, rotate and press it to the sky, back down, switch.", "", "kbCore"],
-  "KB around-the-world plank": ["High plank, drag the kettlebell in a circle under and around you. Hips still.", "", "kbCore"],
-  "KB plank drag": ["High plank, reach under and drag the kettlebell across to the other side. Hips don't rock.", "", "kbCore"],
-  "Seated compression leg lifts": ["Sit tall, legs straight, hands by the hips. Lift both heels off the floor and hold briefly.", "", "compress"],
-  "V-sit hold": ["Balance on your bum with the legs and chest up in a V shape. Long spine.", "", "compress"],
-  "Hanging knee raise around the worlds": ["Hanging, bring the knees up and round in a circle side to side.", "Hanging_Leg_Raise", "chair"],
-  "Hollow hold": ["On your back, lower back pressed flat, arms and legs long and just off the floor.", "Flutter_Kicks", "compress"],
+  "Hanging knee raise": ["Hang from a bar or captain's chair. No swing: pull the knees to the chest with the abs, lower slowly.", "Hanging_Leg_Raise", "chair", 8],
+  "Stability ball pikes": ["Feet on the gym ball in a plank, lift the hips high into a V, roll back to the plank.", "", "ballCore", 9],
+  "Body saw": ["Forearms on the gym ball in a plank, rock forward and back from the shoulders. Body rigid.", "", "ballCore", 27],
+  "Stir the pot": ["Forearms on the gym ball in a plank, draw small circles each way. Hips still.", "", "ballCore", 24],
+  "Ball plank knee raises": ["Feet on the gym ball in a plank, pull one knee to the chest at a time.", "Exercise_Ball_Pull-In", "ballCore", 33],
+  "Dead bug ball pass": ["Dead bug, passing the gym ball from your hands to your knees and back.", "", "ballCore", 51],
+  "KB rotational plank": ["High plank next to a kettlebell, rotate and press it to the sky, back down, switch.", "", "kbCore", 0],
+  "KB around-the-world plank": ["High plank, drag the kettlebell in a circle under and around you. Hips still.", "", "kbCore", 5],
+  "KB plank drag": ["High plank, reach under and drag the kettlebell across to the other side. Hips don't rock.", "", "kbCore", 8],
+  "Seated compression leg lifts": ["Sit tall, legs straight, hands by the hips. Lift both heels off the floor and hold briefly.", "", "compress", 14],
+  "V-sit hold": ["Balance on your bum with the legs and chest up in a V shape. Long spine.", "", "compress", 0],
+  "Hanging knee raise around the worlds": ["Hanging, bring the knees up and round in a circle side to side.", "Hanging_Leg_Raise", "chair", 20],
+  "Hollow hold": ["On your back, lower back pressed flat, arms and legs long and just off the floor.", "", ""],
   "Bear plank hold": ["On hands and toes, knees an inch off the floor, back flat. Breathe.", "", "strongCore"],
   // finishers
   "Row 500m": ["Legs, then back, then arms. Hard but steady.", "Rowing_Stationary", ""],
@@ -177,24 +183,131 @@ const EX = {
   "Bike sprint": ["All-out on the bike.", "Bicycling_Stationary", ""],
   "Easy pedal": ["Easy spin, get your breath back.", "Bicycling_Stationary", ""],
   // recovery
-  "Forward fold to deep squat": ["Fold forward, then sink into a deep squat. Flow slowly between the two.", "Standing_Toe_Touches", "mobMon"],
-  "Tactical frog": ["On all fours with the knees wide, rock the hips back and forward. Inner thighs and hips.", "", "mobMon"],
-  "Elevated single-leg lifts": ["Sit with one heel on a block, lift that straight leg off it. Active hamstring.", "", "mobMon"],
-  "Cossack to hip rotations": ["Side lunge, then turn the hip open and closed before switching.", "", "mobMon"],
+  "Forward fold to deep squat": ["Fold forward, then sink into a deep squat. Flow slowly between the two.", "", "mobMon", 3],
+  "Tactical frog": ["On all fours with the knees wide, rock the hips back and forward. Inner thighs and hips.", "", "mobMon", 15],
+  "Elevated single-leg lifts": ["Sit with one heel on a block, lift that straight leg off it. Active hamstring.", "", "mobMon", 18],
+  "Cossack to hip rotations": ["Side lunge, then turn the hip open and closed before switching.", "", "mobMon", 30],
   "Bird dog": ["On all fours, reach the opposite arm and leg out long, hold 2 seconds, switch. Hips level.", "", ""],
-  "Foam roll": ["Slow rolling: legs, glutes, upper back. Pause on tight spots.", "Hamstring-SMR", "mobMon"],
-  "Seated straddle reach": ["Legs wide, sit tall, walk the hands forward. Breathe into it.", "The_Straddle", "hips6"],
-  "90/90 hip switches": ["Sitting in 90/90, switch the knees side to side, slow.", "", "hips6"],
-  "Cossack reach": ["Side lunge, reach toward the foot of the straight leg.", "", "hips6"],
-  "Frog hold": ["Deep wide squat, hands on the floor, elbows pushing the knees out.", "", "hips6"],
-  "Standing knee raise hold": ["Stand tall, lift one knee high and hold. Balance and hip flexors.", "", "hips6"],
-  "Leg swings": ["Hold a wall, swing one leg front to back, then side to side.", "", "hips6"],
-  "Roller squeeze leg lifts": ["Lying, squeeze a foam roller between the knees, lift the legs slowly.", "", "back"],
-  "Roller squeeze rock backs": ["Squeeze the roller between the knees, rock the knees toward the chest.", "", "back"],
-  "Scorpion cross-overs": ["Face down, swing one heel across toward the opposite hand. Slow.", "", "back"],
-  "Bear hover rock backs": ["Bear hold, rock the hips back toward the heels and forward again.", "", "back"],
+  "Foam roll": ["Slow rolling: legs, glutes, upper back. Pause on tight spots.", "Hamstring-SMR", "mobMon", 48],
+  "Seated straddle reach": ["Legs wide, sit tall, walk the hands forward. Breathe into it.", "The_Straddle", "hips6", 6],
+  "90/90 hip switches": ["Sitting in 90/90, switch the knees side to side, slow.", "", "hips6", 12],
+  "Cossack reach": ["Side lunge, reach toward the foot of the straight leg.", "", "hips6", 30],
+  "Frog hold": ["Deep wide squat, hands on the floor, elbows pushing the knees out.", "", "hips6", 36],
+  "Standing knee raise hold": ["Stand tall, lift one knee high and hold. Balance and hip flexors.", "", "hips6", 39],
+  "Leg swings": ["Hold a wall, swing one leg front to back, then side to side.", "", "hips6", 48],
+  "Roller squeeze leg lifts": ["Lying, squeeze a foam roller between the knees, lift the legs slowly.", "", "back", 0],
+  "Roller squeeze rock backs": ["Squeeze the roller between the knees, rock the knees toward the chest.", "", "back", 4],
+  "Scorpion cross-overs": ["Face down, swing one heel across toward the opposite hand. Slow.", "", "back", 12],
+  "Bear hover rock backs": ["Bear hold, rock the hips back toward the heels and forward again.", "", "back", 18],
+  // from the 60-rep combo (@russ_b1) and the explosive leg day (@stepxplosion)
+  "Squat with oblique twist": ["Bodyweight squat. As you stand, twist and drive one elbow toward the opposite knee. Alternate sides.", "", "combo60", 3],
+  "Squat thrust with jump": ["Hands down, jump the feet back to a plank, jump them back in, then jump up tall. A burpee without the push-up.", "", "combo60", 24],
+  "Mountain climbers": ["High plank, drive the knees to the chest one at a time, fast. Hips stay level.", "Mountain_Climbers", "combo60", 44],
+  "Push-ups": ["Hands under the shoulders, body in one straight line, chest to the floor, push up.", "Pushups", "combo60", 52],
+  "Tyson push-ups": ["A push-up where you dip the head and shoulders to one side, then the other, like slipping a punch.", "", "combo60", 60],
+  "Kneeling jump": ["Kneel tall, swing the arms and snap the hips to jump up onto your feet in a squat. Stick the landing.", "", "legDay", 57],
+  "Balance-pad landing stick": ["Hop off one foot and land on the other on a balance pad. Freeze for 2 seconds, knee over the toes. Hop back.", "", "legDay", 33],
   "Hindu push-ups": ["From an upside-down V, swoop the chest down and through, then push back.", "", "daily30"],
 };
+
+// where each move starts inside its reel: EX[name][3] = seconds, or "slide N" for carousel posts
+const atLabel = (name) => {
+  const a = (EX[name] || [])[3];
+  if (a == null || a === "" || a === 0) return "";
+  return typeof a === "number" ? `${Math.floor(a / 60)}:${String(a % 60).padStart(2, "0")}` : a;
+};
+// every photo is stored inside the app (public/exercises) so it shows with no signal
+const PHOTOS = [...new Set(Object.values(EX).map((e) => e[1]).filter(Boolean))];
+const photoSrc = (img) => `/exercises/${img}.jpg`;
+const OFFLINE_CACHE = "coach-offline-v1"; // must match public/sw.js
+function useOnline() {
+  const [on, setOn] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
+  useEffect(() => {
+    const a = () => setOn(true), b = () => setOn(false);
+    window.addEventListener("online", a); window.addEventListener("offline", b);
+    return () => { window.removeEventListener("online", a); window.removeEventListener("offline", b); };
+  }, []);
+  return on;
+}
+
+// ---------- your own copies of your saved reels ----------
+// Saf saves a reel to his phone, adds it once in the app, and it is kept ONLY on this phone
+// (IndexedDB, never uploaded). The app then plays just that move's few seconds, on a loop.
+const VIDEO_REELS = [...new Set(Object.values(EX).map((e) => e[2]).filter((k) => k && REELS[k] && REELS[k][0] === "reel"))];
+const movesInReel = (k) => Object.keys(EX).filter((n) => EX[n][2] === k);
+const vidDB = () => new Promise((res, rej) => {
+  const r = indexedDB.open("coach-videos", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("reels");
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+const vidTx = async (mode, fn) => { const db = await vidDB(); return new Promise((res, rej) => { const t = db.transaction("reels", mode); const out = fn(t.objectStore("reels")); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); }); };
+const videoStore = {
+  get: (k) => vidTx("readonly", (st) => st.get(k)).catch(() => null),
+  put: (k, blob) => vidTx("readwrite", (st) => st.put(blob, k)),
+  del: (k) => vidTx("readwrite", (st) => st.delete(k)),
+  keys: () => vidTx("readonly", (st) => st.getAllKeys()).catch(() => []),
+};
+const videoURLs = {}; // reel key -> object URL, so each video is read once
+const videoListeners = new Set();
+const videoChanged = () => videoListeners.forEach((f) => f());
+function useReelVideo(k) {
+  const [url, setUrl] = useState(k ? videoURLs[k] || null : null);
+  useEffect(() => {
+    let live = true;
+    const load = () => {
+      if (!k) { setUrl(null); return; }
+      if (videoURLs[k]) { setUrl(videoURLs[k]); return; }
+      videoStore.get(k).then((b) => { if (!live) return; if (b) { videoURLs[k] = URL.createObjectURL(b); setUrl(videoURLs[k]); } else setUrl(null); });
+    };
+    load(); videoListeners.add(load);
+    return () => { live = false; videoListeners.delete(load); };
+  }, [k]);
+  return url;
+}
+async function addReelVideo(k, file) {
+  if (!file) return;
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch {}
+  await videoStore.put(k, file);
+  if (videoURLs[k]) { URL.revokeObjectURL(videoURLs[k]); delete videoURLs[k]; }
+  videoChanged();
+}
+async function removeReelVideo(k) {
+  await videoStore.del(k);
+  if (videoURLs[k]) { URL.revokeObjectURL(videoURLs[k]); delete videoURLs[k]; }
+  videoChanged();
+}
+// the few seconds of the reel that show this move: from its start to the next move's start
+function clipFor(name) {
+  const e = EX[name]; if (!e || !e[2] || !REELS[e[2]] || REELS[e[2]][0] !== "reel") return null;
+  const start = typeof e[3] === "number" ? e[3] : 0;
+  const later = movesInReel(e[2]).map((n) => EX[n][3]).filter((t) => typeof t === "number" && t > start);
+  // stop at the next move, and never loop more than 10 seconds (some reels have extra moves in between)
+  const end = later.length ? Math.min(...later, start + 10) : (typeof e[3] === "number" && movesInReel(e[2]).length > 1 ? start + 10 : null);
+  return { k: e[2], start, end };
+}
+function Clip({ clip, url, fit = "contain" }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const v = ref.current; if (!v) return;
+    const toStart = () => { try { v.currentTime = clip.start; } catch {} v.play().catch(() => {}); };
+    const onTime = () => { if (clip.end != null && v.currentTime >= clip.end) toStart(); };
+    if (v.readyState >= 1) toStart(); else v.addEventListener("loadedmetadata", toStart, { once: true });
+    v.addEventListener("timeupdate", onTime); v.addEventListener("ended", toStart);
+    return () => { v.removeEventListener("timeupdate", onTime); v.removeEventListener("ended", toStart); };
+  }, [url, clip.start, clip.end]);
+  return <video ref={ref} src={url} muted playsInline autoPlay preload="auto" style={{ width: "100%", height: "100%", objectFit: fit, background: "#000", display: "block" }} />;
+}
+// button that picks a saved reel from the phone and stores it
+function AddVideoButton({ k, label, style }) {
+  const ref = useRef(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <input ref={ref} type="file" accept="video/*" style={{ display: "none" }} onChange={async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (!f) return; setBusy(true); try { await addReelVideo(k, f); } finally { setBusy(false); } }} />
+      <button onClick={() => ref.current && ref.current.click()} style={style}>{busy ? "Adding..." : label}</button>
+    </>
+  );
+}
 
 // ============================================================
 //  PROGRAMME
@@ -245,6 +358,9 @@ const CORES = {
 };
 
 const FINISHERS = {
+  combo: { name: "Finisher: 60-rep combo", tag: "Finisher", cat: "finish", reel: "combo60", rounds: 2, roundRest: 60, note: "From your saves: 10 reps of each, straight through. Rest only between rounds.", items: [
+    R("Squat with oblique twist", "10 reps", "10s", { work: 30 }), R("Split squat jumps", "10 reps", "10s", { work: 30 }), R("Squat thrust with jump", "10 reps", "10s", { work: 35 }),
+    R("Mountain climbers", "10 each leg", "10s", { work: 25 }), R("Push-ups", "10 reps", "10s", { work: 30 }), R("Tyson push-ups", "10 reps", "10s", { work: 35 }) ] },
   row: { name: "Finisher: row", tag: "Finisher", cat: "finish", items: [T("Row 500m", 130, "500m, hard")] },
   slam: { name: "Finisher: med-ball slams", tag: "Finisher", cat: "finish", rounds: 5, roundRest: 30, items: [T("Med-ball slams", 30, "30s all-out")] },
   bike: { name: "Finisher: bike sprints", tag: "Finisher", cat: "finish", rounds: 6, roundRest: 0, items: [T("Bike sprint", 20, "20s all-out", 0), T("Easy pedal", 40, "40s easy")] },
@@ -256,12 +372,12 @@ const FINISHERS = {
 const DAYS = {
   power1: { title: "Jump & Legs", kind: "train", watch: "High Intensity Interval Training",
     focus: "Jumping power first while you're fresh, then leg strength, then core.",
-    core: ["X", "Y", "Z"], fin: ["row", "slam", "bike"],
+    core: ["X", "Y", "Z"], fin: ["combo", "slam", "bike"],
     build: ({ s, v }) => [
       { name: "Jumps", tag: "Jumps", cat: "plyo", reel: ["plyo10", "athlete5", "plyoEase"][v], note: PLYO_NOTE, items: [
         [S("Pogo hops", `${s} x 20`, PR), S("Squat jump", `${s} x 5 · stick it`, PR), S("Box jump", `${s} x 5 · step down`, PR), S("Broad jump", `${s} x 4 · stick it`, PR)],
         [S("Explosive plate hops", `${s} x 8`, PR), S("Seated box jump", `${s} x 5`, PR), S("Box jump", `${s} x 5 · step down`, PR), S("Split squat jumps", `${s} x 6 each leg`, PR)],
-        [S("Lateral line hops", `${s} x 10 each way`, PR), S("Tuck jumps", `${s} x 5`, PR), S("Repeated broad jumps", `${s} x 3 in a row`, PR), S("Step-up jumps", `${s} x 6 each leg`, PR)],
+        [S("Kneeling jump", `${s} x 5 · stick it`, PR), S("Tuck jumps", `${s} x 5`, PR), S("Repeated broad jumps", `${s} x 3 in a row`, PR), S("Step-up jumps", `${s} x 6 each leg`, PR)],
       ][v] },
       { name: "Leg strength", tag: "Legs", cat: "strength", note: "Controlled and full range.", items: [
         [S("Goblet squat", `${s} x 10`, "90s"), S("Single-leg RDL", `${s} x 8 each leg`, "90s"), S("Bulgarian split squat", `${s} x 8 each leg`, "90s")],
@@ -286,11 +402,11 @@ const DAYS = {
     ] },
   power2: { title: "Side-to-Side Power", kind: "train", watch: "High Intensity Interval Training",
     focus: "Sideways power and rotation: the athletic stuff. Then single-leg strength and core.",
-    core: ["Z", "W", "X"], fin: ["slam", "bike", "row"],
+    core: ["Z", "W", "X"], fin: ["slam", "bike", "combo"],
     build: ({ s, v }) => [
       { name: "Jumps: sideways and rotation", tag: "Jumps", cat: "plyo", reel: ["plyoEase", "plyoStart", "athlete5"][v], note: PLYO_NOTE, items: [
         [S("Skater bounds", `${s} x 5 each side`, PR), S("Lateral line hops", `${s} x 10 each way`, PR), S("Lateral split squat jumps", `${s} x 5 each side`, PR), S("Med-ball rotational throw", `${s} x 6 each side`, PR)],
-        [S("Single-leg hops", `${s} x 4 each leg`, PR), S("Side-to-side box shuffle", `${s} x 20s`, PR), S("Bulgarian split squat jumps", `${s} x 5 each leg`, PR), S("Med-ball overhead slam", `${s} x 8`, PR)],
+        [S("Single-leg hops", `${s} x 4 each leg`, PR), S("Balance-pad landing stick", `${s} x 5 each leg`, PR), S("Bulgarian split squat jumps", `${s} x 5 each leg`, PR), S("Med-ball overhead slam", `${s} x 8`, PR)],
         [S("Hurdle hops", `${s} x 5`, PR), S("Skater bounds", `${s} x 5 each side`, PR), S("Split squat jumps", `${s} x 6 each leg`, PR), S("Med-ball scoop toss", `${s} x 6 each side`, PR)],
       ][v] },
       { name: "Single-leg strength and rotation", tag: "Legs", cat: "strength", note: "Own every position. Slow on the way down.", items: [
@@ -565,13 +681,16 @@ const seg = (on) => ({ flex: 1, padding: "10px 0", borderRadius: 12, border: "no
 function Photo({ name, h = 200, radius = 18, label }) {
   const img = (EX[name] || [])[1];
   const reel = (EX[name] || [])[2];
+  const clip = clipFor(name);
+  const url = useReelVideo(clip && clip.k);
   return (
-    <div style={{ position: "relative", height: h, borderRadius: radius, overflow: "hidden", background: "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      {img
-        ? <img src={`${EXDB}${img}/0.jpg`} alt={name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+    <div style={{ position: "relative", height: h, borderRadius: radius, overflow: "hidden", background: url ? "#000" : "#fff", display: "flex", alignItems: "center", justifyContent: "center" }}>
+      {url ? <Clip clip={clip} url={url} /> : img
+        ? <img src={photoSrc(img)} onError={(e) => { if (!e.currentTarget.dataset.f) { e.currentTarget.dataset.f = 1; e.currentTarget.src = `${EXDB}${img}/0.jpg`; } }} alt={name} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
         : <div style={{ textAlign: "center", padding: 16 }}>
             <div style={{ fontSize: 40, lineHeight: 1 }}>{reel ? "🎬" : "▶"}</div>
-            <div style={{ fontSize: 13, color: C.sub, marginTop: 8, fontWeight: 600 }}>{reel ? "Shown in your saved reel" : "Shown in the video link"}</div>
+            <div style={{ fontSize: 13, color: C.sub, marginTop: 8, fontWeight: 600 }}>{reel ? (atLabel(name) ? `Shown in your saved reel at ${atLabel(name)}` : "Shown in your saved reel") : "Shown in the video link"}</div>
+            {clip && <div style={{ fontSize: 12, color: C.faint, marginTop: 4 }}>Add the reel in Settings to play it here</div>}
           </div>}
       {label && <span style={{ position: "absolute", left: 10, top: 10, background: C.ink, color: "#fff", fontSize: 11, fontWeight: 800, letterSpacing: "0.06em", borderRadius: 8, padding: "4px 8px" }}>{label}</span>}
     </div>
@@ -582,28 +701,87 @@ function Thumb({ name }) {
   const img = (EX[name] || [])[1];
   return (
     <div style={{ width: 58, height: 58, borderRadius: 14, overflow: "hidden", background: "#fff", border: `1px solid ${C.line}`, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-      {img ? <img src={`${EXDB}${img}/0.jpg`} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 22 }}>🎬</span>}
+      {img ? <img src={photoSrc(img)} onError={(e) => { if (!e.currentTarget.dataset.f) { e.currentTarget.dataset.f = 1; e.currentTarget.src = `${EXDB}${img}/0.jpg`; } }} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} /> : <span style={{ fontSize: 22 }}>🎬</span>}
     </div>
   );
 }
 
-function ReelEmbed({ k }) {
+function ReelEmbed({ k, name }) {
   const [type, code, who, title] = REELS[k];
+  const online = useOnline();
+  const at = name ? atLabel(name) : "";
   return (
     <div>
       <div style={{ fontSize: 13, color: C.sub, marginBottom: 8 }}>From your saves: <b style={{ color: C.ink }}>@{who}</b> · {title}</div>
-      <div style={{ borderRadius: 16, overflow: "hidden", border: `1px solid ${C.line}`, background: "#fff" }}>
-        <iframe title={`${who} reel`} src={`https://www.instagram.com/${type}/${code}/embed/`} style={{ width: "100%", height: 560, border: "none", display: "block" }} allow="autoplay; encrypted-media" />
-      </div>
+      {at && (
+        <div style={{ background: C.soft, color: C.work, borderRadius: 12, padding: "10px 12px", fontSize: 15, fontWeight: 800, marginBottom: 10 }}>
+          {at.startsWith("slide") ? `This move is on ${at} of the post. Swipe to it.` : `This move starts at ${at}. Skip ahead to it.`}
+        </div>
+      )}
+      {online ? (
+        <div style={{ borderRadius: 16, overflow: "hidden", border: `1px solid ${C.line}`, background: "#fff" }}>
+          <iframe title={`${who} reel`} src={`https://www.instagram.com/${type}/${code}/embed/`} style={{ width: "100%", height: 560, border: "none", display: "block" }} allow="autoplay; encrypted-media" />
+        </div>
+      ) : (
+        <div style={{ borderRadius: 16, border: `1px dashed ${C.line}`, background: "#fff", padding: "22px 16px", textAlign: "center" }}>
+          <div style={{ fontSize: 28 }}>📶</div>
+          <div style={{ fontSize: 15, fontWeight: 700, color: C.ink, marginTop: 6 }}>No signal right now</div>
+          <div style={{ fontSize: 14, color: C.sub, marginTop: 4, lineHeight: 1.45 }}>The reel needs internet. The photo and how-to above work without it, and the workout keeps running.</div>
+        </div>
+      )}
       <a href={reelUrl(k)} target="_blank" rel="noreferrer" style={{ display: "block", textAlign: "center", fontSize: 14, color: C.work, fontWeight: 700, marginTop: 10, textDecoration: "none" }}>Open in Instagram</a>
     </div>
   );
 }
 
+function ReelRow({ k }) {
+  const url = useReelVideo(k);
+  const [, , who, title] = REELS[k];
+  const n = movesInReel(k).length;
+  return (
+    <div style={{ padding: "12px 0", borderTop: `1px solid ${C.line}` }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: 15, fontWeight: 700 }}>{title}</div>
+          <div style={{ fontSize: 13, color: C.sub }}>@{who} · {n} move{n === 1 ? "" : "s"}</div>
+        </div>
+        {url
+          ? <button onClick={() => removeReelVideo(k)} style={{ background: "none", border: "none", color: C.rest, fontWeight: 800, fontSize: 14, cursor: "pointer", fontFamily: FONT, whiteSpace: "nowrap" }}>✓ Added</button>
+          : <AddVideoButton k={k} label="Add" style={{ padding: "8px 16px", borderRadius: 999, border: "none", background: C.ink, color: "#fff", fontWeight: 700, fontSize: 14, cursor: "pointer", fontFamily: FONT }} />}
+      </div>
+      {!url && <a href={reelUrl(k)} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: C.work, fontWeight: 700, textDecoration: "none" }}>Open in Instagram to save it</a>}
+    </div>
+  );
+}
+function ReelVideos() {
+  const [count, setCount] = useState(0);
+  useEffect(() => { const f = () => videoStore.keys().then((ks) => setCount(ks.filter((k) => VIDEO_REELS.includes(k)).length)); f(); videoListeners.add(f); return () => videoListeners.delete(f); }, []);
+  return (
+    <div style={cardS}>
+      <div style={h2S}>YOUR REEL VIDEOS · {count} OF {VIDEO_REELS.length} ADDED</div>
+      <div style={{ fontSize: 14, color: C.sub, lineHeight: 1.5, margin: "8px 0 4px" }}>
+        Add a reel once and every move in it plays right in the workout: just that move, silent, on a loop, even with no signal. Save the reel to your phone first (in Instagram tap the share arrow, then Download; if there's no Download, screen-record it). Videos stay on this phone only. Tap ✓ Added to remove one.
+      </div>
+      {VIDEO_REELS.map((k) => <ReelRow key={k} k={k} />)}
+    </div>
+  );
+}
+
+function ReelVideoNote({ k }) {
+  const url = useReelVideo(k);
+  if (REELS[k][0] !== "reel") return null;
+  return url
+    ? <div style={{ fontSize: 13, color: C.rest, fontWeight: 700, marginTop: 10, textAlign: "center" }}>✓ This reel is on your phone, so the move plays in the workout</div>
+    : <div style={{ marginTop: 12 }}>
+        <div style={{ fontSize: 13, color: C.sub, lineHeight: 1.45, marginBottom: 8 }}>Want just this move playing in the workout, even with no signal? Save the reel to your phone (in Instagram: share arrow, then Download, or screen-record it), then add it here.</div>
+        <AddVideoButton k={k} label="Add this reel from my phone" style={{ ...ghostBtn }} />
+      </div>;
+}
+
 // bottom sheet showing how to do one exercise
 function HowTo({ name, detail, blockReel, onClose, zIndex = 50 }) {
   const [cue, , reel] = EX[name] || ["", "", ""];
-  const rk = reel || blockReel;
+  const rk = reel; // only a reel that actually shows this move
   return (
     <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(10,12,16,0.55)", zIndex, display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
       <div onClick={(e) => e.stopPropagation()} style={{ background: C.bg, width: "100%", maxWidth: 560, maxHeight: "92vh", overflowY: "auto", borderRadius: "26px 26px 0 0", padding: "10px 18px 34px", boxSizing: "border-box" }}>
@@ -620,7 +798,7 @@ function HowTo({ name, detail, blockReel, onClose, zIndex = 50 }) {
           <div style={h2S}>HOW TO DO IT</div>
           <div style={{ fontSize: 16, color: C.ink, lineHeight: 1.5, marginTop: 8 }}>{cue}</div>
         </div>
-        {rk && <div style={cardS}><ReelEmbed k={rk} /></div>}
+        {rk && <div style={cardS}><ReelEmbed k={rk} name={name} /><ReelVideoNote k={rk} /></div>}
         <a href={youtube(name)} target="_blank" rel="noreferrer" style={{ ...ghostBtn, display: "block", textAlign: "center", textDecoration: "none", boxSizing: "border-box" }}>▶ Watch a video on YouTube</a>
       </div>
     </div>
@@ -739,7 +917,7 @@ function Player({ session, run, voice, onPatch, onFinish }) {
   };
   const end = () => onFinish(idx);
 
-  const reelKey = shown && ((EX[shown.label] || [])[2] || shown.reel);
+  const reelKey = shown && (EX[shown.label] || [])[2];
 
   return (
     <div style={{ position: "fixed", inset: 0, background: bg, color: "#fff", fontFamily: FONT, display: "flex", flexDirection: "column", transition: "background 0.4s", overflow: "hidden" }}>
@@ -762,7 +940,7 @@ function Player({ session, run, voice, onPatch, onFinish }) {
           <div style={{ marginTop: 10, background: "#fff", borderRadius: 22, padding: 8, position: "relative" }}>
             <Photo name={shown.label} h="min(30vh, 240px)" radius={16} label={step.kind === "work" ? null : "UP NEXT"} />
             {reelKey && (
-              <button onClick={() => setSheet(shown)} style={{ position: "absolute", right: 16, bottom: 16, background: C.ink, color: "#fff", border: "none", borderRadius: 999, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>▶ Watch the reel</button>
+              <button onClick={() => setSheet(shown)} style={{ position: "absolute", right: 16, bottom: 16, background: C.ink, color: "#fff", border: "none", borderRadius: 999, padding: "8px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: FONT }}>{videoURLs[reelKey] ? "Full reel" : atLabel(shown.label) && !atLabel(shown.label).startsWith("slide") ? `▶ Reel at ${atLabel(shown.label)}` : "▶ Watch the reel"}</button>
             )}
           </div>
         )}
@@ -829,6 +1007,18 @@ export default function App() {
   const [done, setDone] = useState({ feel: null, niggle: null, cals: "", notes: "", kg: {} });
 
   useEffect(() => { const s = storage.get(KEY); setSt(s ? { run: null, ...s, profile: { voice: true, ...s.profile } } : freshState()); }, []);
+  // offline: once loaded with signal, the app and every photo are saved on the phone
+  useEffect(() => {
+    if (!import.meta.env.PROD || !("serviceWorker" in navigator) || !window.caches) return;
+    navigator.serviceWorker.register("/sw.js").then(() => navigator.serviceWorker.ready).then(async () => {
+      const c = await caches.open(OFFLINE_CACHE);
+      const files = [...document.querySelectorAll('script[src], link[rel="stylesheet"][href]')].map((e) => e.src || e.href);
+      const urls = ["/", ...files, ...PHOTOS.map(photoSrc)];
+      await Promise.all(urls.map((u) => c.match(u, { ignoreVary: true }).then((m) => m || c.add(u)).catch(() => {})));
+      // clear out files from older versions of the app
+      for (const k of await c.keys()) if (k.url.includes("/assets/") && !files.includes(k.url)) await c.delete(k);
+    }).catch(() => {});
+  }, []);
   const save = useCallback((u) => setSt((s) => { const n = typeof u === "function" ? u(s) : u; storage.set(KEY, n); return n; }), []);
   const go = (s) => { setScreen(s); window.scrollTo({ top: 0 }); };
 
@@ -1287,6 +1477,7 @@ export default function App() {
         {row("Usual length", <div style={{ display: "flex", gap: 6 }}>{[45, 60].map((m) => <button key={m} onClick={() => setP({ length: m })} style={pill((p.length || 60) === m)}>{m} min</button>)}</div>, true)}
         {row("Voice coaching", <div style={{ display: "flex", gap: 6 }}>{[[true, "On"], [false, "Off"]].map(([v, t]) => <button key={t} onClick={() => setP({ voice: v })} style={pill((p.voice !== false) === v)}>{t}</button>)}</div>)}
       </div>
+      <ReelVideos />
       <div style={cardS}>
         <div style={h2S}>YOUR NUMBERS</div>
         <div style={{ fontSize: 15, lineHeight: 1.8, marginTop: 8 }}>
